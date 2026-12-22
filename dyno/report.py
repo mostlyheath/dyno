@@ -1,11 +1,28 @@
 """Build a portable report from saved evidence, without contacting a model."""
 
+import base64
 import json
 import os
 from pathlib import Path
 
 from dyno.lab import strict_json
 from dyno.results import compare, digest, distribution, load_run
+
+
+def _font_css():
+    """Keep the font license and faces with the standalone report."""
+    folder = Path(__file__).with_name("fonts")
+    license_text = (folder / "OFL.txt").read_text(encoding="utf-8")
+    css = [f"/* IBM Plex Sans and IBM Plex Mono\n{license_text}*/"]
+    for family in ("Sans", "Mono"):
+        for style, weight in (("Regular", 400), ("SemiBold", 600)):
+            path = folder / f"IBMPlex{family}-{style}-Latin1.woff2"
+            encoded = base64.b64encode(path.read_bytes()).decode("ascii")
+            css.append(
+                f'@font-face {{ font-family: "IBM Plex {family}"; font-weight: {weight}; '
+                f'src: url("data:font/woff2;base64,{encoded}") format("woff2"); }}'
+            )
+    return "\n".join(css)
 
 
 def _run(path):
@@ -50,6 +67,7 @@ def render(directory, output, reference=None):
     payload = json.dumps(dict(info=info, rows=rows), allow_nan=False, separators=(",", ":"))
     # All model text stays in a non-executable data block, including literal closing tags.
     page = Path(__file__).with_name("report.html").read_text(encoding="utf-8")
+    page = page.replace("/* DYNO_FONTS */", _font_css())
     page = page.replace("DYNO_DATA", payload.replace("<", r"\u003c"))
     with open(
         output, "x", encoding="utf-8", opener=lambda name, flags: os.open(name, flags, 0o600)

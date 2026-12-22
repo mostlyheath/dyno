@@ -99,3 +99,5 @@ The bundled tasks are small, public, synthetic examples. They are useful for fin
 - [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) · [Changelog](CHANGELOG.md) · [Apache 2.0 license](LICENSE)
 
 Future work includes device-side memory and energy collectors, additional runtime adapters and hardware-in-the-loop evaluation.
+
+Dyno's code is licensed under [Apache 2.0](LICENSE). Reports embed [IBM Plex](https://github.com/IBM/plex) Sans and Mono under the [SIL Open Font License 1.1](dyno/fonts/OFL.txt). The Latin 1 web fonts come from `@ibm/plex-sans` 2.0.0 and `@ibm/plex-mono` 2.5.0.

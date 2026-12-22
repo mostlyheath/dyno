@@ -11,7 +11,9 @@ python3 -m dyno compare runs/demo/reference runs/demo/regression
 python3 -m dyno failures runs/demo/regression
 ```
 
-Open `runs/demo/report.html` locally. It starts on the eight losses. Search for `main-chain-1`, expand each trace and compare the last recorded observation. The regression returns the board identifier after the first lookup. The reference makes a second call to measure temperature. Switch the filter to all outcomes to inspect a shared success.
+Open `runs/demo/report.html` locally. It starts on the eight losses. Find `main-chain-1` and compare **Turn 2** across the two columns. The reference reads the temperature. The candidate stops and returns the board identifier. Open **Raw trial records** to see the original calls and observations.
+
+Each vertical mark in the summary opens one trial. Marks line up by case and repeat across runs. Select **Both passed** to inspect a shared success. On a keyboard, press `/` to search, `J` for the next trial and `K` for the previous one. On a phone, use the outcome and trial menus.
 
 The demo writes two independent run folders, an interactive report and a Markdown comparison. It refuses to overwrite existing data. For the prompt-based protocol, use `python3 -m dyno demo --mode json --out runs/demo-json`.
 

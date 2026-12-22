@@ -1,7 +1,9 @@
 import argparse
+import base64
 import io
 import json
 import os
+import re
 import tempfile
 import unittest
 from contextlib import redirect_stdout
@@ -47,6 +49,16 @@ class ReportTest(unittest.TestCase):
             self.assertEqual(self.out.stat().st_mode & 0o077, 0)
         with self.assertRaises(FileExistsError):
             render(path, self.out)
+
+    def test_report_embeds_plex_fonts_and_license(self):
+        render(self.rules(), self.out)
+        html = self.out.read_text(encoding="utf-8")
+        self.assertIn("font-src data:", html)
+        self.assertIn("SIL OPEN FONT LICENSE Version 1.1", html)
+        fonts = re.findall(r'url\("data:font/woff2;base64,([^"]+)"\)', html)
+        self.assertEqual(len(set(fonts)), 4)
+        for font in fonts:
+            self.assertTrue(base64.b64decode(font, validate=True).startswith(b"wOF2"))
 
     def test_untrusted_output_cannot_close_data_block(self):
         path = self.rules()
