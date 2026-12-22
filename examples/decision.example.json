@@ -1,0 +1,6 @@
+{
+  "url": "http://127.0.0.1:9000/v1",
+  "model": {"alias": "replace-with-served-model-id"},
+  "device": {"target": "local-test"},
+  "runtime": {"interface": "systemone"}
+}

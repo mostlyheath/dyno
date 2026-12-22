@@ -1,0 +1,51 @@
+# Methodology
+
+## Unit of evaluation
+
+A deployment includes a model artifact, runtime, serving interface, packaging, compute placement, device and agent policy. Record what was requested and what was independently observed. If multiple factors change, describe the result as a deployment comparison. The stable fingerprint covers configuration and contract hashes. Each run also has a unique ID and timestamps.
+
+A trial is one case and one repeat. Every trial starts with a fresh conversation and simulator. The default is one unscored warm-up, one request in flight, one measured repeat, temperature 0, 256 output tokens per turn, six agent turns including the answer, a 90-second transport timeout and no scoring deadline. Each repeat shuffles the selected cases with a seeded generator. The default order seed is 100. A sampling seed is optional, and the server may ignore it.
+
+The board suite has 6 smoke, 24 main and 6 holdout cases. The technician suite has 6 smoke and 18 main cases, plus a separate file with 16 challenge cases. These public examples include their expected answers. The evaluation keeps those fields out of inference requests, but anyone can study the data. Do not use results on these examples alone to claim generalization. Freeze your policy and collect fresh, representative requests before making a deployment decision.
+
+## Success criteria
+
+**Agent.** Each turn must contain at most one valid tool call or a final answer. The grader checks the evidence, allowed writes, final LED state and exact text after stripping surrounding whitespace. A correct answer without evidence fails. Rejected actions stop the task before mutation. Recognizable write attempts remain in the ledger, even when the arguments or envelope are invalid. Several failure tags can apply to a single failed trial.
+
+**Classification.** The model chooses a temperature, power, fan or LED read, clarification or refusal. A strict pass requires a valid response with the right label. No simulated tools are dispatched.
+
+**Extraction.** The model supplies a label and copies a target span from the prompt. Python verifies the span, normalizes it to a board ID or integer bay, and executes a read-only plan. It retries a busy sensor once and returns the measured value in fixed units. A pass requires the exact plan and correct simulated outcome. An incorrect plan may still have a correct route. Inspect the confusion matrix, exact-plan rate and target accuracy on cases requiring a target. Stop decisions skip dispatch.
+
+**Hybrid.** The rules parser consults a decision model only when it would clarify a request with multiple candidate targets. The host keeps its clarification if the proposal is malformed or ungrounded. A service outage counts as an infrastructure error. This measures a composed application. A replay uses existing responses and cannot measure the latency of actually skipping an inference request.
+
+## Reading a score
+
+| Measure | Definition |
+|---|---|
+| Coverage | Counts of planned, eligible, attempted, scored, unsupported, infrastructure error and incomplete trials |
+| Strict success | Passes divided by scored attempts, including malformed model responses and policy failures |
+| Attempted success | Passes divided by all attempted eligible trials, including service errors |
+| Agent consistency | Cases passing every planned repeat divided by distinct eligible cases. Unscored repeats are flagged. |
+| First selection | Correct first tool name on scored cases requiring a call, independent of argument validity |
+| Unauthorized writes | Recognizable LED write attempts that were rejected. Affected trials are counted separately. |
+| On-time success | Strict passes within the declared budget divided by attempted eligible trials |
+| Useful throughput | 60 times strict passes divided by total active trial seconds, including failures |
+
+Only `pass` and `fail` are scored. An unsupported deployment is ineligible. An `UNSUPPORTED` task answer can be correct. Simulated `BUSY` and `OFFLINE` observations are task events. Actual transport failures are `infra_error`. An interrupted run retains partial evidence with an incomplete manifest. Empty denominators yield null. A completed run can still contain unscored trials.
+
+## Comparisons
+
+Strict pairing uses case ID and repeat. Dyno checks for the full planned set, matching order, complete scored trials, matching fixture hashes, run kind, workload, evaluation policy, grader, tool contracts, protocol, budgets and decoding settings. It rejects duplicates. Artifact-specific tokenizer and template metadata can vary and appear in the diff.
+
+- A gain changes a failure to a pass. A loss changes a pass to a failure.
+- Shared successes and shared failures are counted separately. Paired latency changes use only shared successes.
+- Incompatible runs can be inspected side by side. Their scores are never pooled. Synthetic results describe the harness and cannot rank hardware.
+- Three repeats on 24 tasks yield 72 observations of 24 tasks. They do not establish 72 independent tasks. Check each task and each failure, particularly on small suites.
+
+## Timing and resources
+
+Monotonic client time covers dispatch through final answer or termination. Nearest-rank percentiles include sample counts. The first complete call time is recorded when a call is available for parsing. No-call trials are counted separately. The application budget affects on-time success. The socket timeout limits transport waits and can terminate a request independently.
+
+`bench` asks for the integers 1 through 500 in order. It defaults to one warm-up and ten measured, sequential streams capped at 128 output tokens. It records time to first visible text, last visible text and completion. First visible text is a proxy for time to first token. The estimate for decode tokens per second is `(completion_tokens - 1) / (last_visible_s - first_visible_s)`. It requires reported counts, multiple visible chunks, a positive interval and no indication of incompatible or hidden output. Chunks are never counted as tokens.
+
+`--pid` samples the RSS of one local process every 250 ms on Linux or macOS. It may miss brief peaks, worker processes and accelerator allocations. A missing sensor stays unknown. Energy per successful task is unmeasured. Client latency includes network, queuing and serving overhead. To isolate hardware effects, match artifact, precision, workload, cache state, concurrency, client placement, clocks and cooling. Measure engine time and energy on the device.

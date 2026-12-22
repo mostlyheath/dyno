@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>Dyno · Trial report</title>
+<style>
+:root{--ink:#182a28;--muted:#536966;--line:#d6dfdb;--bg:#f4f6f3;--ok:#00694d;--bad:#b2311c;--mono:ui-monospace,Consolas,monospace}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,sans-serif;font-variant-numeric:tabular-nums}
+main,header>div{max-width:1160px;margin:auto;padding:0 28px}
+header{background:#102824;color:white;padding:18px 0}
+header>div,.line{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.logo{display:flex;align-items:center;gap:10px;font-size:23px;font-weight:750;letter-spacing:-.8px}
+header small{color:#c6dbd4}
+h1{font-size:clamp(24px,4vw,36px);line-height:1.2;letter-spacing:-.8px;margin:8px 0}
+h2,p{margin:4px 0 10px}
+h2{font-size:18px}h1,h2,p,pre,.mono{overflow-wrap:anywhere}
+small,label,summary,footer{font-size:13px;color:var(--muted)}
+.eyebrow{font:600 12px var(--mono);letter-spacing:1.4px;text-transform:uppercase;color:var(--muted)}
+.intro{margin:30px 0 20px}
+#metrics{display:grid;grid-template-columns:repeat(4,1fr);border:1px solid var(--line);border-radius:12px;overflow:hidden;background:white}
+#metrics>div{padding:16px 20px;border-left:1px solid var(--line)}
+#metrics>div:first-child{border:0}
+strong{display:block;font-size:25px;letter-spacing:-.6px}
+#bars{display:flex;gap:3px;margin:15px 0 24px;height:10px}
+#bars div{flex:1;background:#85948f;border-radius:2px}
+#bars .good{background:#138460}#bars .bad{background:#df543e}
+.good{color:var(--ok)}.bad{color:var(--bad)}
+.workspace{display:grid;grid-template-columns:minmax(260px,31%) 1fr;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:white}
+aside{border-right:1px solid var(--line);min-width:0}
+.filters{padding:16px;display:grid;gap:10px;border-bottom:1px solid var(--line)}
+button,input,select{color:inherit;font:inherit;border:1px solid var(--line);border-radius:6px;background:white;padding:8px;width:100%;min-width:0}
+input,select{font-size:14px}
+button,select,summary{cursor:pointer}
+button{text-align:left;border:0;border-radius:0;padding:11px 15px;border-bottom:1px solid #edf1ef}
+button:hover{background:#f2f8f6}
+button[aria-pressed=true]{background:#e0f4ed;box-shadow:inset 4px 0 var(--ok)}
+:focus-visible{outline:2px solid #2874d0;outline-offset:-3px}
+#list{max-height:500px;overflow:auto}
+#list b{font:600 13px var(--mono);overflow-wrap:anywhere}
+#list p{padding:14px}#detail{padding:24px;min-width:0}
+.badge{border-radius:6px;background:#f0f3f2;padding:4px 8px;font:600 12px var(--mono)}
+.badge.good{background:#e2f5ed}.badge.bad{background:#ffece7}
+.prompt{font-size:17px;margin:16px 0}
+.result{display:grid;grid-template-columns:1fr 1fr;background:#f3f6f5;border-radius:8px;gap:16px;padding:14px}
+.result>div{min-width:0}
+.mono,pre{font:13px/1.6 var(--mono);white-space:pre-wrap;margin:5px 0}
+details{border-top:1px solid var(--line);padding:14px 0;margin-top:14px}
+summary{font-weight:650;color:var(--ink);font-size:14px}
+.event{padding-left:15px;border-left:2px solid #b7d0c8;margin-top:14px}
+pre{background:#f3f6f5;padding:10px;border-radius:6px}
+footer{padding:20px 0 32px}
+@media(max-width:700px){main,header>div{padding:0 14px}.workspace{grid-template-columns:1fr}aside{border:0;border-bottom:1px solid var(--line)}#metrics{grid-template-columns:1fr 1fr}#metrics>div{padding:12px}#metrics>div:nth-child(n+3){border-top:1px solid var(--line)}#metrics>div:nth-child(3){border-left:0}strong{font-size:20px}#list{max-height:150px}#detail{padding:15px}.filters{grid-template-columns:1fr 1fr}.filters label{grid-column:span 2}.intro{margin:18px 0}}
+</style>
+</head>
+<body>
+<header><div><div class="logo"><svg width="32" height="24" viewBox="0 0 32 24" aria-hidden="true"><path d="M3 19a13 13 0 0 1 26 0" fill="none" stroke="#76e3b2" stroke-width="5"/><path d="M16 19l7-11" stroke="white" stroke-width="3" stroke-linecap="round"/></svg>dyno</div><small>Trial report &nbsp; / &nbsp; Offline</small></div></header>
+<main>
+<section class="intro"><div class="eyebrow" id="type"></div><h1 id="title"></h1><p id="scope"></p></section>
+<section id="metrics" aria-label="Summary"></section><div id="bars" aria-hidden="true"></div>
+<div class="workspace">
+<aside>
+<div class="filters"><label id="count" for="search"></label>
+<input id="search" type="search" placeholder="Search cases…" aria-label="Search cases or prompts">
+<select id="filter" aria-label="Filter by outcome"></select></div>
+<div id="list"></div>
+</aside>
+<article id="detail" aria-live="polite"></article>
+</div>
+<footer>Generated locally. This file includes recorded prompts and responses. Review it before sharing.</footer>
+</main>
+<script type="application/json" id="data">DYNO_DATA</script>
+<script>
+"use strict";
+const $=id=>document.getElementById(id);
+const {info,rows}=JSON.parse($("data").textContent);
+const paired=info.reference!==undefined, bench=info.workload==="bench";
+const pass=r=>["pass","ok"].includes(r.status);
+const scored=rows.filter(r=>["pass","fail"].includes(r.status));
+const latency=s=>s==null?"—":s>=1?s.toFixed(2)+" s":s<.001?"<1 ms":Math.round(s*1000)+" ms";
+const fmt=x=>x==null?"—":typeof x==="string"?x:JSON.stringify(x);
+function add(parent,tag,text,cls=""){
+  const node=document.createElement(tag);
+  node.textContent=text;
+  node.className=cls;
+  parent.append(node);
+  return node;
+}
+function outcome(r){
+  if(!paired)return r.status;
+  if(pass(r.previous))return pass(r)?"shared pass":"loss";
+  return pass(r)?"gain":"shared failure";
+}
+function metric(label,value){
+  const box=add($("metrics"),"div","");
+  add(box,"small",label);add(box,"strong",value);
+}
+$("type").textContent=[info.kind,info.workload,info.protocol].join("  /  ");
+$("title").textContent=paired?info.reference+" → "+info.model:info.model;
+$("scope").textContent=(info.complete?"":"Incomplete run. ")+(info.kind==="synthetic"?
+  "Scripted responses and simulated tools. Timings measure harness overhead only.":
+  info.kind==="rules"?"Local rules baseline. No inference requests.":"Client timings include transport and serving overhead.");
+const successes=rows.filter(pass).length;
+if(paired){
+  metric("Reference passes",rows.filter(r=>pass(r.previous)).length+" / "+rows.length);
+  metric("Candidate passes",successes+" / "+rows.length);
+  metric("Losses",rows.filter(r=>outcome(r)==="loss").length);
+  metric("Gains",rows.filter(r=>outcome(r)==="gain").length);
+}else{
+  metric(bench?"Completed streams":"Strict passes",successes+" / "+(bench?rows.length:scored.length));
+  metric("Recorded trials",rows.length+" / "+info.planned);
+  metric("Median elapsed",latency(info.latency.p50));metric("p95 elapsed",latency(info.latency.p95));
+}
+for(const r of rows)add($("bars"),"div","",pass(r)?"good":"bad");
+for(const label of ["All outcomes",...new Set(rows.map(outcome))]){
+  const n=rows.filter(r=>outcome(r)===label).length;
+  add($("filter"),"option",n?label+" ("+n+")":label).value=n?label:"";
+}
+function timeline(parent,r,name){
+  const block=add(parent,"details","");block.open=true;
+  add(block,"summary",name+" · "+r.status+" · "+latency(r.duration_s));
+  if(bench){
+    add(block,"pre",JSON.stringify(r,null,2));return;
+  }
+  const pair=add(block,"div","","result");
+  for(const [title,value] of [["Expected",r.expected],["Returned",r.answer]]){
+    const cell=add(pair,"div","");add(cell,"small",title);add(cell,"div",fmt(value),"mono");
+  }
+  if(r.tags?.length)add(block,"p",r.tags.join(" · "),"bad mono");
+  if(r.missing_evidence?.length)add(block,"p","Missing observations — "+r.missing_evidence.join(", "));
+  if(r.expected_plan)add(block,"p","Expected plan  "+fmt(r.expected_plan),"mono");
+  if(r.consulted!==undefined)add(block,"p",r.consulted?"Decision service consulted":"Handled by local rules");
+  for(const t of r.turns||[]){
+    const node=add(block,"div","","event");
+    add(node,"small","Turn "+t.turn+(t.finish_reason?" · "+t.finish_reason:""));
+    if(t.model_decision)add(node,"pre",fmt(t.model_decision));
+    if(t.calls?.length){
+      for(const c of t.calls)add(node,"div",(c.applied?"":"Rejected · ")+fmt(c.tool)+" "+fmt(c.args),"mono");
+    }else add(node,"div",fmt(t.error??t.decision??t.message?.content),"mono");
+    if(t.observation)add(node,"pre",fmt(t.observation));
+    if(t.usage)add(node,"small","Tokens in "+fmt(t.usage.prompt_tokens)+" · out "+fmt(t.usage.completion_tokens));
+  }
+  for(const call of r.host_calls||[]){
+    const node=add(block,"div","","event");
+    add(node,"small",call.applied?"Host call":"Rejected host call");
+    add(node,"div",call.tool+" "+fmt(call.args),"mono");
+    if(call.observation)add(node,"pre",fmt(call.observation));
+  }
+}
+function select(r,b){
+  for(const button of $("list").children)button.setAttribute("aria-pressed",button===b);
+  const d=$("detail");d.replaceChildren();
+  const head=add(d,"div","","line");
+  add(head,"h2",r.id+" · "+r.repeat);
+  add(head,"span",outcome(r),"badge "+(pass(r)?"good":"bad"));
+  add(d,"p",info.prompts[r.id]||"","prompt");
+  timeline(d,r,paired?"Candidate":"Trial");
+  if(paired)timeline(d,r.previous,"Reference");
+}
+function update(){
+  const q=$("search").value.toLowerCase(),filter=$("filter").value;
+  const found=rows.filter(r=>(!filter||outcome(r)===filter)&&
+    [r.id,r.group,info.prompts[r.id],...(r.tags||[])].join(" ").toLowerCase().includes(q));
+  $("count").textContent=found.length+" of "+rows.length+" trials";
+  const list=$("list");list.replaceChildren();$("detail").replaceChildren();
+  if(!found.length)add(list,"p","No matching trials.");
+  for(const r of found){
+    const b=add(list,"button","");
+    const line=add(b,"div","","line");
+    add(line,"b",r.id);add(line,"small",outcome(r),pass(r)?"good":"bad");
+    add(b,"small","Repeat "+r.repeat+" · "+latency(r.duration_s));
+    b.onclick=()=>select(r,b);
+  }
+  list.scrollTop=0;
+  if(found.length)select(found[0],list.firstChild);
+}
+$("search").oninput=update;$("filter").onchange=update;
+if(paired&&rows.some(r=>outcome(r)==="loss"))$("filter").value="loss";
+update();
+</script>
+</body>
+</html>

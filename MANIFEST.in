@@ -1,0 +1,4 @@
+include .gitignore CHANGELOG.md CONTRIBUTING.md SECURITY.md run.py hybrid.py
+include docs/*.md docs/demo.png
+include examples/*.example.json examples/comparison.md
+include tests/test_*.py

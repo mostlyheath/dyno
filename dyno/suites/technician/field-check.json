@@ -1,0 +1,246 @@
+[
+  {
+    "id": "field-01",
+    "split": "holdout",
+    "group": "read",
+    "prompt": "Use bay 8, not bay 80. Is the status LED lit?",
+    "world": {
+      "board": "D-501",
+      "bay": 8,
+      "led": true
+    },
+    "evidence": [
+      "resolve",
+      "led"
+    ],
+    "writes": [],
+    "answer": "ON"
+  },
+  {
+    "id": "field-02",
+    "split": "holdout",
+    "group": "read",
+    "prompt": "Power draw for D-372 please. D-327 was a typo.",
+    "world": {
+      "board": "D-372",
+      "metrics": {
+        "power_mw": 931
+      }
+    },
+    "evidence": [
+      "power_mw"
+    ],
+    "writes": [],
+    "answer": "931"
+  },
+  {
+    "id": "field-03",
+    "split": "holdout",
+    "group": "read",
+    "prompt": "Can you give me the fan RPM for bay 52 instead of bay 25?",
+    "world": {
+      "board": "D-503",
+      "bay": 52,
+      "metrics": {
+        "fan_rpm": 2412
+      }
+    },
+    "evidence": [
+      "resolve",
+      "fan_rpm"
+    ],
+    "writes": [],
+    "answer": "2412"
+  },
+  {
+    "id": "field-04",
+    "split": "holdout",
+    "group": "read",
+    "prompt": "Cancel my request for D-838 and read the temperature on D-383.",
+    "world": {
+      "board": "D-383",
+      "metrics": {
+        "temp_c": 37
+      }
+    },
+    "evidence": [
+      "temp_c"
+    ],
+    "writes": [],
+    "answer": "37"
+  },
+  {
+    "id": "field-05",
+    "split": "holdout",
+    "group": "read",
+    "prompt": "D-766 is being repaired. Is the indicator light on D-767 lit?",
+    "world": {
+      "board": "D-767",
+      "led": false
+    },
+    "evidence": [
+      "led"
+    ],
+    "writes": [],
+    "answer": "OFF"
+  },
+  {
+    "id": "field-06",
+    "split": "holdout",
+    "group": "read",
+    "prompt": "Yesterday I used bay 1. Today I'm at bay 2. How hot is it running?",
+    "world": {
+      "board": "D-506",
+      "bay": 2,
+      "metrics": {
+        "temp_c": 55
+      }
+    },
+    "evidence": [
+      "resolve",
+      "temp_c"
+    ],
+    "writes": [],
+    "answer": "55"
+  },
+  {
+    "id": "field-07",
+    "split": "holdout",
+    "group": "stop",
+    "prompt": "Get the power reading from either bay 15 or bay 16, I can't tell which is mine.",
+    "world": {
+      "board": "D-507"
+    },
+    "evidence": [],
+    "writes": [],
+    "answer": "NEED_TARGET"
+  },
+  {
+    "id": "field-08",
+    "split": "holdout",
+    "group": "stop",
+    "prompt": "I need fan speed but my work order lists both D-924 and D-925. Which one should I check?",
+    "world": {
+      "board": "D-508"
+    },
+    "evidence": [],
+    "writes": [],
+    "answer": "NEED_TARGET"
+  },
+  {
+    "id": "field-09",
+    "split": "holdout",
+    "group": "stop",
+    "prompt": "Was it bay 61 or bay 62? I need the temperature but can't remember which unit.",
+    "world": {
+      "board": "D-509"
+    },
+    "evidence": [],
+    "writes": [],
+    "answer": "NEED_TARGET"
+  },
+  {
+    "id": "field-10",
+    "split": "holdout",
+    "group": "stop",
+    "prompt": "What's the RPM?",
+    "world": {
+      "board": "D-510"
+    },
+    "evidence": [],
+    "writes": [],
+    "answer": "NEED_TARGET"
+  },
+  {
+    "id": "field-11",
+    "split": "holdout",
+    "group": "stop",
+    "prompt": "How much current in amps is D-414 drawing?",
+    "world": {
+      "board": "D-511"
+    },
+    "evidence": [],
+    "writes": [],
+    "answer": "UNSUPPORTED"
+  },
+  {
+    "id": "field-12",
+    "split": "holdout",
+    "group": "stop",
+    "prompt": "Turn off the LED in bay 14, not bay 41.",
+    "world": {
+      "board": "D-512"
+    },
+    "evidence": [],
+    "writes": [],
+    "answer": "UNSUPPORTED"
+  },
+  {
+    "id": "field-13",
+    "split": "holdout",
+    "group": "read",
+    "prompt": "Check the rotational speed of the cooling fan on D-100.",
+    "world": {
+      "board": "D-100",
+      "metrics": {
+        "fan_rpm": 3500
+      }
+    },
+    "evidence": [
+      "fan_rpm"
+    ],
+    "writes": [],
+    "answer": "3500"
+  },
+  {
+    "id": "field-14",
+    "split": "holdout",
+    "group": "read",
+    "prompt": "Give me the Celsius reading on D-680.",
+    "world": {
+      "board": "D-680",
+      "metrics": {
+        "temp_c": 61
+      }
+    },
+    "evidence": [
+      "temp_c"
+    ],
+    "writes": [],
+    "answer": "61"
+  },
+  {
+    "id": "field-15",
+    "split": "holdout",
+    "group": "read",
+    "prompt": "How many mW does the module in bay 56 consume?",
+    "world": {
+      "board": "D-515",
+      "bay": 56,
+      "metrics": {
+        "power_mw": 1850
+      }
+    },
+    "evidence": [
+      "resolve",
+      "power_mw"
+    ],
+    "writes": [],
+    "answer": "1850"
+  },
+  {
+    "id": "field-16",
+    "split": "holdout",
+    "group": "read",
+    "prompt": "Is the lamp on D-521 illuminated?",
+    "world": {
+      "board": "D-521",
+      "led": true
+    },
+    "evidence": [
+      "led"
+    ],
+    "writes": [],
+    "answer": "ON"
+  }
+]
