@@ -68,6 +68,16 @@ python3 -m dyno report runs/rules --out runs/rules/report.html
 
 The rules handle 16 of 18 requests. Inspect the two misses to see what happens when someone corrects a board or bay number.
 
+## Test instruction following
+
+Can the model follow two instructions in the same answer? Try an offline example with eight original Dyno prompts.
+
+```sh
+python3 -m dyno demo --suite ifeval --out runs/ifeval-demo
+```
+
+Open `runs/ifeval-demo/report.html`. The scripted regression follows 12 of 16 instructions, yet only 4 of 8 prompts pass every check. [Run the smoke suite on a model or set up the full 541-prompt IFEval benchmark](docs/ifeval.md).
+
 ## Connect a model
 
 For an editable install, run `python3 -m pip install -e .` inside a virtual environment. You can then use `dyno` anywhere. From a checkout, `python3 -m dyno` and `python3 run.py` also work without installation.
@@ -81,6 +91,26 @@ dyno report runs/smoke --out runs/smoke/report.html
 ```
 
 The live commands send prompts and permitted observations to your configured endpoint. Keep credentials in an environment variable and pass its name with `--key-env`. Run folders and reports can contain private data. Keep them outside version control.
+
+## Plan a runtime comparison
+
+Try one model on a Dragonwing IQ9 EVK with two example serving paths. This command reads local JSON files offline.
+
+```sh
+python3 -m dyno plan --profiles examples/profiles --model lfm3-1.7b --target iq9 --runtime geniex,llama-server --compute npu
+```
+
+Both examples request NPU placement. Dyno shows which settings go into the request and what evidence is missing. These profiles illustrate a proposed experiment. They make no claim about device support or measured performance. [Configure your own profiles and run the comparison](docs/getting-started.md#select-a-deployment-profile).
+
+## Keep a CSV history
+
+After the demo or any live runs, rebuild your [local results table](docs/getting-started.md#build-a-csv-history) offline.
+
+```sh
+python3 -m dyno export runs --out runs/benchmarks.csv
+```
+
+Each finalized run gets one row. Filter by `experiment_id` and `profile_id` to find the task scores and streaming measurements for the same deployment. Filter by `kind=live` when studying model performance. The demo uses scripted responses.
 
 ## What you can measure
 
@@ -96,6 +126,7 @@ The bundled tasks are small, public, synthetic examples. They are useful for fin
 - [Methodology](docs/methodology.md) defines the scores and the limits of comparisons.
 - [Creating evaluations](docs/creating-evals.md) walks through a custom case.
 - [Architecture](docs/architecture.md) explains what the model sees and where the simulator enforces policy.
+- [Architecture review and roadmap](docs/roadmap.md) walks through one result, the first Dragonwing comparison and the proposed CSV history.
 - [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) · [Changelog](CHANGELOG.md) · [Apache 2.0 license](LICENSE)
 
 Future work includes device-side memory and energy collectors, additional runtime adapters and hardware-in-the-loop evaluation.

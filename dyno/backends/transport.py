@@ -73,21 +73,27 @@ PRIVATE = {
 }
 
 
+def api_root(url):
+    try:
+        root = urlsplit(url)
+        _ = root.port
+    except ValueError:
+        raise ValueError("invalid API root") from None
+    if (
+        root.scheme not in ("http", "https")
+        or not root.hostname
+        or root.username is not None
+        or root.query
+        or root.fragment
+    ):
+        raise ValueError("provide an HTTP(S) API root without credentials, query or fragment")
+    return root
+
+
 class Chat:
     def __init__(self, url, model, key_env, timeout):
-        try:
-            self.root = urlsplit(url)
-            self.port = self.root.port
-        except ValueError:
-            raise ValueError("invalid API root") from None
-        if (
-            self.root.scheme not in ("http", "https")
-            or not self.root.hostname
-            or self.root.username is not None
-            or self.root.query
-            or self.root.fragment
-        ):
-            raise ValueError("provide an HTTP(S) API root without credentials, query or fragment")
+        self.root = api_root(url)
+        self.port = self.root.port
         self.model = model
         self.timeout = timeout
         if key_env is not None and (not isinstance(key_env, str) or not key_env):
@@ -154,32 +160,51 @@ class Chat:
         finally:
             conn.close()
 
-    def generate(self, messages, tools, settings):
+    def observe(self, body):
+        model = body.get("model")
+        if isinstance(model, str) and model.strip():
+            self.observed.add(self.clean(model))
+
+    def observations(self):
+        return dict(
+            served_models=sorted(self.observed),
+            unexpected_models=sorted(self.observed - {self.clean(self.model)}),
+        )
+
+    def _completion(self, messages, tools, settings):
         payload = dict(settings, messages=messages)
         if tools:
             payload["tools"] = tools
         body = self.request(payload, lambda response: decode(response.read()))
-        if isinstance(body.get("model"), str):
-            self.observed.add(self.clean(body["model"]))
+        self.observe(body)
         ch = choice(body)
         message = public_message(ch.get("message"))
+        reason = ch.get("finish_reason")
+        return dict(
+            message=message,
+            usage=usage(body.get("usage")),
+            finish_reason=self.clean(reason) if isinstance(reason, str) else None,
+        )
+
+    def generate_text(self, messages, settings):
+        """Visible text for local scoring. The caller must redact it before persistence."""
+        return self._completion(messages, None, settings)
+
+    def generate(self, messages, tools, settings):
+        result = self._completion(messages, tools, settings)
+        message = result["message"]
         # Redaction must never turn a malformed call into an executable one.
         cleaned = self.clean(message)
         if cleaned != message and message.get("tool_calls"):
             cleaned["content"] = "[redacted invalid call]"
-        reason = ch.get("finish_reason")
-        return dict(
-            message=cleaned,
-            usage=usage(body.get("usage")),
-            finish_reason=self.clean(reason) if isinstance(reason, str) else None,
-        )
+        return dict(result, message=cleaned)
 
     def stream(self, messages, settings):
         payload = dict(
             settings, messages=messages, stream=True, stream_options={"include_usage": True}
         )
         start = time.monotonic()
-        return self.request(payload, lambda response: read_stream(response, start))
+        return self.request(payload, lambda response: read_stream(response, start, self.observe))
 
 
 class SystemOne(Chat):
@@ -189,9 +214,9 @@ class SystemOne(Chat):
         body = self.request(
             dict(state=prompt, questions=questions), lambda r: decode(r.read()), "/systemone"
         )
+        self.observe(body)
         if body.get("model") != self.model:
             raise ServiceError("wrong_served_model")
-        self.observed.add(self.model)
         answers = body.get("answers")
         if not isinstance(answers, dict) or set(answers) != set(questions):
             raise ServiceError("invalid_decision_envelope")
@@ -223,7 +248,7 @@ class SystemOne(Chat):
         )
 
 
-def read_stream(response, start):
+def read_stream(response, start, observe=None):
     first = last = finish = None
     chunks = 0
     counts = usage(None)
@@ -238,6 +263,8 @@ def read_stream(response, start):
         if raw == b"[DONE]":
             break
         chunk = decode(raw)
+        if observe is not None:
+            observe(chunk)
         if chunk.get("usage") is not None:
             counts = usage(chunk["usage"])
         if chunk.get("choices") == [] and chunk.get("usage") is not None:

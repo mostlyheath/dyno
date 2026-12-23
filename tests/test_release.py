@@ -12,6 +12,20 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 class ReleaseTest(unittest.TestCase):
+    def test_offline_profile_example(self):
+        readme = (ROOT / "README.md").read_text(encoding="utf-8")
+        command = next(line for line in readme.splitlines() if " -m dyno plan " in line)
+        result = subprocess.run(
+            [sys.executable, "-S", *command.split()[1:]],
+            cwd=ROOT,
+            capture_output=True,
+            text=True,
+            check=True,
+        )
+        for phrase in ("2 selected", "iq9-geniex", "iq9-llama", "placement unverified", "Missing"):
+            self.assertIn(phrase, result.stdout)
+        self.assertNotIn("127.0.0.1", result.stdout)
+
     def test_documented_custom_case(self):
         doc = (ROOT / "docs/creating-evals.md").read_text(encoding="utf-8")
         with tempfile.TemporaryDirectory() as d:

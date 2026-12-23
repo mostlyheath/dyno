@@ -1,5 +1,6 @@
 # Local work, runtime output and model artifacts
 private/
+/profiles/
 runs/
 models/
 artifacts/
@@ -29,9 +30,12 @@ secrets*
 *.jsonl
 *.json
 !dyno/suites/board_lab/cases.json
+!dyno/suites/ifeval/smoke.json
 !dyno/suites/technician/technician.json
 !dyno/suites/technician/field-check.json
 !examples/*.example.json
+!examples/profiles/iq9-geniex.json
+!examples/profiles/iq9-llama.json
 *.yaml
 *.yml
 !.github/workflows/*.yml

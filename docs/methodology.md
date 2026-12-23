@@ -8,7 +8,17 @@ A trial is one case and one repeat. Every trial starts with a fresh conversation
 
 The board suite has 6 smoke, 24 main and 6 holdout cases. The technician suite has 6 smoke and 18 main cases, plus a separate file with 16 challenge cases. These public examples include their expected answers. The evaluation keeps those fields out of inference requests, but anyone can study the data. Do not use results on these examples alone to claim generalization. Freeze your policy and collect fresh, representative requests before making a deployment decision.
 
+## Deployment evidence
+
+The profile ID names the intended deployment. The optional experiment ID groups related executions. Neither ID participates in the fingerprint or relaxes the comparison rules. A matching model label alone cannot establish identical weights. Check the digest, precision, tokenizer and prompt template before attributing a difference to the server.
+
+Dyno records returned model IDs across probes, warm-ups and measured requests in `observed.served_models`. Check `observed.unexpected_models` for IDs that differ from the requested alias. Chat servers may return another name for an alias. Review it before drawing conclusions. System One requires an exact match. An empty list of served IDs means no ID was observed.
+
+`runtime.requested_compute` describes operator intent. Leave `observed_compute` and `fallback` unknown unless you have evidence. Supply a boolean for fallback when known. A supplied observation defaults to `evidence_source` of `operator`. Use `device_trace` only with an `evidence_scope` describing exactly what the trace covered, such as decode for a specific measured batch. Update or remove that evidence before reusing a profile. Dyno records the declaration and cannot authenticate a trace or independently verify placement. The client cannot infer execution hardware from latency or a successful tool probe.
+
 ## Success criteria
+
+**Instruction following.** A strict prompt pass requires every listed instruction to pass on the returned text. Instruction accuracy counts each check separately. Loose scores allow limited formatting changes. Truncated text is graded as received and counted separately. [IFEval scoring and examples](ifeval.md) explain the difference between the original Dyno smoke prompts and the full upstream benchmark.
 
 **Agent.** Each turn must contain at most one valid tool call or a final answer. The grader checks the evidence, allowed writes, final LED state and exact text after stripping surrounding whitespace. A correct answer without evidence fails. Rejected actions stop the task before mutation. Recognizable write attempts remain in the ledger, even when the arguments or envelope are invalid. Several failure tags can apply to a single failed trial.
 

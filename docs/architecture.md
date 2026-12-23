@@ -2,9 +2,14 @@
 
 ```mermaid
 flowchart LR
+    D[Deployment profiles and flags] --> M[Profile selection]
+    M -->|Offline| O[Plan]
+    M -->|One live deployment| R
     C[Case file] --> R[Serial runner]
     R -->|Prompt and public tools| B[Backend]
     B -->|Response| P[Protocol parser]
+    B -->|IFEval text| I[Instruction checks]
+    I --> L
     P -->|Typed action| S[Simulator]
     S -->|Observation| R
     P -->|Final answer or failure| G[Grader]
@@ -12,11 +17,15 @@ flowchart LR
     G --> L[Local run files]
     R -->|Timings and usage| L
     L --> V[Comparison and HTML report]
+    L --> H[CSV history]
 ```
 
 ## Boundaries
 
-- [CLI](../dyno/cli.py) selects a command and handles exit codes. [Runner](../dyno/runner.py) resolves configuration, writes a plan, starts a fresh trial for each case and appends each result before starting the next.
+- [CLI](../dyno/cli.py) selects a command and handles exit codes. [Configuration](../dyno/config.py) matches local profiles and checks workload compatibility. The offline plan stops here. A live command constructs one adapter for the selected endpoint.
+- [Runner](../dyno/runner.py) writes the trial order, starts a fresh trial for each case and appends each result before starting the next.
+- [History](../dyno/history.py) checks each finalized run against its ledger, deduplicates by run ID and atomically replaces a derived CSV. It reads saved evidence offline and leaves the run files untouched.
+- [IFEval](../dyno/ifeval.py) loads a text suite, sends one prompt directly to Chat Completions and grades the public response. The smoke scorer uses the standard library. The full reference scorer is loaded only for the main split. Both paths bypass the simulator and tool parser.
 - [Backends](../dyno/backends/) accept public conversation data, tool definitions or question specifications. The scripted fixture uses only prompts and observations. Production adapters receive no fixture, simulator state, answer key or grading rules.
 - [Protocol](../dyno/protocol.py) records attempts before dispatch and parses the response. Native mode requires a function name, JSON arguments and a unique nonblank call ID within a trial. The simulator response carries the matching ID. JSON mode describes tools in the prompt and accepts one strict JSON object per turn, with no repair.
 - [Lab](../dyno/lab.py) validates both inputs and observations, owns the simulated board and enforces permissions. Model output never runs as code. Tool notes remain untrusted data.

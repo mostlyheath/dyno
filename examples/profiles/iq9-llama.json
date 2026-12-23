@@ -1,0 +1,15 @@
+{
+  "url": "http://127.0.0.1:8001/v1",
+  "model": {
+    "name": "lfm3-1.7b",
+    "alias": "replace-with-llama-model-id",
+    "format": "GGUF"
+  },
+  "device": {"target": "iq9"},
+  "runtime": {
+    "server": "llama-server",
+    "engine": "llama.cpp",
+    "interface": "chat-completions",
+    "requested_compute": "npu"
+  }
+}

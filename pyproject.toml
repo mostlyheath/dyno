@@ -29,6 +29,7 @@ dyno = [
     "fonts/OFL.txt",
     "fonts/IBMPlex*-Latin1.woff2",
     "suites/board_lab/cases.json",
+    "suites/ifeval/smoke.json",
     "suites/technician/technician.json",
     "suites/technician/field-check.json",
 ]

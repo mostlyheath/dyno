@@ -6,7 +6,14 @@ import os
 from pathlib import Path
 
 from dyno.lab import strict_json
-from dyno.results import compare, digest, distribution, load_run
+from dyno.results import (
+    compare,
+    deployment_note,
+    digest,
+    distribution,
+    instruction_scores,
+    load_run,
+)
 
 
 def _font_css():
@@ -35,7 +42,8 @@ def _run(path):
         data = (Path(path) / "cases.json").read_bytes()
         if digest(data) != manifest["provenance"]["dataset_hash"]:
             raise ValueError("fixture hash mismatch")
-        prompts = {c["id"]: c["prompt"] for c in strict_json(data)}
+        cases = strict_json(data)
+        prompts = {c["id"]: c["prompt"] for c in cases}
     order = {(r["id"], r["repeat"]) for r in manifest["order"]}
     keys = {(r["id"], r["repeat"]) for r in rows}
     if len(keys) != len(rows) or not keys <= order or (manifest["complete"] and keys != order):
@@ -43,6 +51,7 @@ def _run(path):
     # Keep hostnames, configuration, probes and the private simulator worlds out.
     info = dict(
         model=manifest["model"]["alias"],
+        deployment=deployment_note(manifest),
         kind=manifest["kind"],
         workload=manifest["workload"],
         protocol=manifest["inference"]["protocol"],
@@ -51,6 +60,12 @@ def _run(path):
         prompts=prompts,
         latency=distribution(r.get("duration_s") for r in rows if r.get("attempted", True)),
     )
+    if manifest["workload"] == "ifeval":
+        info.update(
+            suite=manifest["evaluation"]["suite"],
+            scores=instruction_scores(rows),
+            arguments={case["id"]: case["kwargs"] for case in cases},
+        )
     return info, sorted(rows, key=lambda r: (r["id"], r["repeat"]))
 
 
@@ -62,6 +77,9 @@ def render(directory, output, reference=None):
             raise ValueError(message.strip().splitlines()[-1])
         baseline, previous = _run(reference)
         info["reference"] = baseline["model"]
+        info["referenceDeployment"] = baseline["deployment"]
+        if "scores" in baseline:
+            info["referenceScores"] = baseline["scores"]
         for r, old in zip(rows, previous):
             r["previous"] = old
     payload = json.dumps(dict(info=info, rows=rows), allow_nan=False, separators=(",", ":"))

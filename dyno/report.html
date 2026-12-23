@@ -59,6 +59,10 @@ h1 { font-size: 16px; font-weight: 400; border-left: 1px solid var(--line); padd
   grid-template-columns: minmax(140px,21%) minmax(0,1fr) auto auto;
 }
 .model { font-size: 22px; font-weight: 600; letter-spacing: -.75px; line-height: 1.2; overflow-wrap: anywhere }
+.deployment { font-size: 12px; font-weight: 400; line-height: 1.45; letter-spacing: normal; color: var(--secondary); margin-top: 4px }
+.checks { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(175px,100%),1fr)); gap: 12px; margin-top: 18px; padding-block: 12px; border-block: 1px solid var(--line) }
+.checks p { font: 13px/1.6 var(--mono) }
+.checks .label { display: block; margin-bottom: 4px }
 .rate { font-size: 28px; font-weight: 600; letter-spacing: -1px; text-align: right; line-height: 1.15 }
 .fraction { font: 14px var(--mono); color: var(--secondary); text-align: right }
 .map { display: flex; height: 26px; min-width: 0 }
@@ -313,6 +317,8 @@ function scoreRow(name, reference) {
   const role = paired ? (reference ? "Reference" : "Candidate") : "Run";
   const model = add(container, "div", name, "model");
   model.title = role+" · "+name;
+  const deployment = reference ? info.referenceDeployment : info.deployment;
+  if (deployment) add(model, "div", deployment, "deployment");
   const map = add(container, "div", "", "map");
   for (const [i, record] of records.entries()) {
     const [label, , tone] = state(record.status);
@@ -335,20 +341,35 @@ function scoreRow(name, reference) {
 }
 
 function overview() {
-  $("title").textContent = paired ? "Run comparison" : bench ? "Stream benchmark" : "Trial report";
+  $("title").textContent = info.scores ? "Strict prompt accuracy" : paired ? "Run comparison" : bench ? "Stream benchmark" : "Trial report";
   document.title = (paired ? info.reference+" → " : "")+info.model+" · Dyno";
-  for (const tag of [info.kind, info.workload, info.protocol]) add($("context"), "span", tag);
+  for (const tag of [info.kind, info.suite || info.workload, info.protocol]) add($("context"), "span", tag);
   if (!info.complete) {
     $("warning").hidden = false;
     $("warning").textContent = "Incomplete run · "+rows.length+" of "+info.planned+" trials recorded";
   }
   if (paired) scoreRow(info.reference, true);
   scoreRow(info.model, false);
+  if (info.scores) {
+    const grid = add($("overview"), "div", "", "checks");
+    $("scores").after(grid);
+    for (const [label, key] of [["Strict instructions","instruction_strict"],["Loose prompts","prompt_loose"],
+        ["Loose instructions","instruction_loose"],["Truncated","truncated"]]) {
+      const col = add(grid, "div");
+      add(col, "span", label, "label");
+      function display(scores) {
+        const v = scores[key];
+        if (key === "truncated") return v+(scores.truncation_unknown ? " · "+scores.truncation_unknown+" unknown" : "");
+        return v.denominator ? v.count+"/"+v.denominator+" ("+(100*v.value).toFixed(1)+"%)" : "—";
+      }
+      add(col, "p", (paired ? display(info.referenceScores)+" → " : "")+display(info.scores));
+    }
+  }
   add($("legend"), "span", bench ? "Completed" : "Pass");
   if (!bench) add($("legend"), "span", "Fail", "miss");
   if (rows.some(r => !scored(r))) add($("legend"), "span", bench ? "Unfinished" : "Unscored", "other");
   $("scope").textContent = info.kind === "synthetic" ?
-    "Scripted agents. Times measure harness overhead only." :
+    "Scripted responses. Times measure harness overhead only." :
     info.kind === "rules" ? "Local rules. No model requests." :
     "Client times include network and serving overhead.";
   if (paired) {
@@ -405,7 +426,7 @@ function turn(cell, t) {
   }
   if (t.calls?.length) {
     for (const c of t.calls) call(cell, c);
-  } else {
+  } else if (!info.scores) {
     const content = t.error ?? t.decision ?? t.message?.content;
     const code = add(cell, "pre");
     if (!t.error && t.finish_reason === "stop" && info.workload === "agent" && content != null) {
@@ -449,7 +470,27 @@ function trace(r) {
     for (const side of sides) render(row.insertCell(), side);
     return label;
   }
-  if (bench) {
+  if (info.scores) {
+    line("Response", (cell, side) => {
+      add(cell, "pre", fmt(side.answer));
+      if (!scored(side)) add(cell, "p", (side.tags || []).join(" · "), "reason");
+      if (side.turns?.length) turn(cell, side.turns[0]);
+    });
+    for (const [i, check] of (r.instructions || []).entries()) {
+      const short = check.id.split(":").pop();
+      const title = short === "existence" ? "Required words" : short === "quotation" ? "Double quotes" :
+        short === "end_checker" ? "Ending" : human(short).replace(/^./, c => c.toUpperCase());
+      const label = line(title, (cell, side) => {
+        const result = side.instructions[i];
+        if (!result.strict) cell.className = "mismatch";
+        add(cell, "span", result.strict ? "✓ Strict pass" : "× Strict fail", result.strict ? "pass" : "fail");
+        add(cell, "span", result.loose ? " · Loose pass" : " · Loose fail");
+      });
+      label.title = check.id;
+      const args = Object.values(info.arguments[r.id][i]).map(v => Array.isArray(v) ? v.join(", ") : v).join(" ");
+      if (args) add(label, "div", args, "expected");
+    }
+  } else if (bench) {
     if (r.status === "ok") {
       line("First text", cell => add(cell, "code", latency(r.first_visible_s)));
       line("Last text", cell => add(cell, "code", latency(r.last_visible_s)));

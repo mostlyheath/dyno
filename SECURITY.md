@@ -11,5 +11,6 @@ Use **Security → Report a vulnerability** on the repository if available. If t
 - The board tools operate on a simulated fixture. The model receives only the public request and observations needed for the task, but the complete answer key and initial state are readable in local case files.
 - Keep configurations, run directories and HTML reports private. Files can include device details, model identifiers, prompts, answers, observations and model output. Redaction cannot identify every sensitive value. Review any material you plan to share and prefer reproductions made with synthetic data.
 - Open only reports you trust. Reports include JavaScript for filtering and trace inspection. Generate them locally from known runs when possible.
+- Keep CSV exports private. They contain deployment labels, model details and run IDs. Use public labels in profiles. The exporter prefixes potential spreadsheet formulas with an apostrophe. Import text columns as text and review the file before sharing it.
 
 The default ignore rules cover `private/`, `runs/` and local configuration files. They cannot protect files that have already been committed.

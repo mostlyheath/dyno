@@ -49,7 +49,7 @@ def rate(n, total):
     return dict(count=n, denominator=total, value=n / total if total else None)
 
 
-def summarize(cases, repeats, rows, budget):
+def task_summary(cases, repeats, rows, budget):
     counts = Counter(r["status"] for r in rows)
     planned = repeats * len(cases)
     eligible = planned - counts["unsupported"]
@@ -72,6 +72,43 @@ def summarize(cases, repeats, rows, budget):
     ids = [c["id"] for c in cases if unavailable[c["id"]] < repeats]
     keys = {(r["id"], r["repeat"]) for r in scored}
     missing = [[cid, i] for cid in ids for i in range(1, repeats + 1) if (cid, i) not in keys]
+    seconds = sum(r["duration_s"] for r in attempts)
+    within = sum(r["duration_s"] * 1000 <= budget for r in passes) if budget is not None else None
+    return dict(
+        coverage=coverage,
+        strict=rate(len(passes), len(scored)),
+        attempted_success=rate(len(passes), len(attempts)),
+        consistency=rate(sum(successful[cid] == repeats for cid in ids), len(ids)),
+        missing_repeats=missing,
+        attempt_s=distribution(r["duration_s"] for r in attempts),
+        success_s=distribution(r["duration_s"] for r in passes),
+        active_s=seconds if attempts else None,
+        successes_per_min=60 * len(passes) / seconds if seconds else None,
+        within_budget=rate(within, len(attempts))
+        if within is not None
+        else dict(count=None, denominator=len(attempts), value=None),
+        joules_per_success=None,
+    )
+
+
+def instruction_scores(rows):
+    scored = [r for r in rows if r["status"] in SCORED]
+    checks = [check for r in scored for check in r["instructions"]]
+    return dict(
+        instruction_strict=rate(sum(c["strict"] for c in checks), len(checks)),
+        instruction_loose=rate(sum(c["loose"] for c in checks), len(checks)),
+        prompt_loose=rate(
+            sum(all(c["loose"] for c in r["instructions"]) for r in scored), len(scored)
+        ),
+        truncated=sum(r["truncated"] is True for r in scored),
+        truncation_unknown=sum(r["truncated"] is None for r in scored),
+    )
+
+
+def summarize(cases, repeats, rows, budget):
+    summary = task_summary(cases, repeats, rows, budget)
+    attempts = [r for r in rows if r["status"] != "unsupported" and r.get("attempted", True)]
+    scored = [r for r in attempts if r["status"] in SCORED]
     expected = {c["id"]: first_tools(c) for c in cases}
     required = [r for r in scored if expected[r["id"]]]
     restraint = [r for r in scored if not expected[r["id"]]]
@@ -95,26 +132,12 @@ def summarize(cases, repeats, rows, budget):
         model_turns=sum(len(r["turns"]) for r in attempts),
         calls=len(calls),
     )
-    seconds = sum(r["duration_s"] for r in attempts)
-    within = sum(r["duration_s"] * 1000 <= budget for r in passes) if budget is not None else None
-    return dict(
-        coverage=coverage,
-        strict=rate(len(passes), len(scored)),
-        attempted_success=rate(len(passes), len(attempts)),
-        consistency=rate(sum(successful[cid] == repeats for cid in ids), len(ids)),
-        missing_repeats=missing,
+    summary.update(
         tools=behavior,
-        attempt_s=distribution(r["duration_s"] for r in attempts),
-        success_s=distribution(r["duration_s"] for r in passes),
         first_call_s=distribution(r["first_call_s"] for r in attempts),
         no_call_trials=sum(r["first_call_s"] is None for r in attempts),
-        active_s=seconds if attempts else None,
-        successes_per_min=60 * len(passes) / seconds if seconds else None,
-        within_budget=rate(within, len(attempts))
-        if within is not None
-        else dict(count=None, denominator=len(attempts), value=None),
-        joules_per_success=None,
     )
+    return summary
 
 
 def agent_summary(cases, repeats, rows, budget):
@@ -177,10 +200,33 @@ def configuration(m):
     return config
 
 
+def deployment_note(m):
+    """Describe placement conservatively, including for runs predating profiles."""
+    if m["kind"] != "live":
+        return ""
+    runtime = m["runtime"]
+    labels = [m.get("profile_id"), runtime.get("server"), runtime.get("engine")]
+    parts = list(dict.fromkeys(str(label) for label in labels if label))
+    if runtime.get("requested_compute"):
+        parts.append(f"requested {runtime['requested_compute']}")
+    if runtime.get("observed_compute"):
+        source = (
+            "supplied trace" if runtime.get("evidence_source") == "device_trace" else "operator"
+        )
+        parts.append(f"{source} reports {runtime['observed_compute']}")
+    if runtime.get("fallback") is not None:
+        parts.append("fallback reported" if runtime["fallback"] else "no fallback reported")
+    parts.append("placement unverified by Dyno")
+    returned = m.get("observed", {}).get("served_models", [])
+    if any(name != m["model"]["alias"] for name in returned):
+        parts.append("review returned model IDs in manifest")
+    return " · ".join(parts)
+
+
 def indexed(path, m, rows):
     if (
         m["schema_version"] != 1
-        or m["workload"] not in ("agent", "classify", "extract")
+        or m["workload"] not in ("agent", "classify", "extract", "ifeval")
         or not m["complete"]
     ):
         raise ValueError("requires complete v1 task runs")
@@ -211,6 +257,10 @@ def compare(left, right):
     lines = ["# Deployment comparison", "", "## Configuration changes", ""]
     changes = list(differences(configuration(a), configuration(b)))
     lines.extend(["- " + change for change in changes] or ["No configuration changes."])
+    for role, manifest in (("Reference", a), ("Candidate", b)):
+        note = deployment_note(manifest)
+        if note:
+            lines.extend(["", f"**{role}** · {note}"])
     lines.extend(
         [
             "",
@@ -245,6 +295,14 @@ def compare(left, right):
             f"{len(attempts)} | {writes} | {speed} | — |"
         )
     lines.extend(["", "A dash means unavailable or inapplicable."])
+    for role, manifest, rows in (("Reference", a, ra), ("Candidate", b, rb)):
+        if manifest["workload"] == "ifeval":
+            scores = instruction_scores(rows)
+            lines.extend(["", f"**{role}** · {manifest['evaluation']['suite']}"])
+            for key in ("instruction_strict", "prompt_loose", "instruction_loose"):
+                stat = scores[key]
+                lines.append(f"- {key.replace('_', ' ')} · {stat['count']}/{stat['denominator']}")
+            lines.append(f"- Truncated responses · {scores['truncated']}")
     try:
         x, y = indexed(left, a, ra), indexed(right, b, rb)
         if a["workload"] != b["workload"]:
@@ -312,13 +370,18 @@ def compare(left, right):
                 "",
                 explain(y[key]),
                 "",
-                f"Expected `{y[key]['expected']}`, received `{y[key]['answer']}`.",
+                "Inspect the failed instruction IDs above."
+                if a["workload"] == "ifeval"
+                else f"Expected `{y[key]['expected']}`, received `{y[key]['answer']}`.",
                 "Inspect the matching case and repeat in both trials.jsonl files.",
                 "",
             ]
         )
         for label, row in [("Reference", x[key]), ("Candidate", y[key])]:
             lines.extend(["", f"**{label}**", ""])
+            if "instructions" in row:
+                lines.append(f"- Response `{json.dumps(row['answer'])}`")
+                continue
             for event in row["turns"]:
                 output = event.get("decision", event.get("message", {}).get("content"))
                 if event.get("calls"):

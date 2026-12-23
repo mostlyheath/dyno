@@ -1,7 +1,6 @@
 """Select cases, run serial trials and persist the evidence."""
 
 import json
-import math
 import platform
 import random
 import time
@@ -9,176 +8,27 @@ import uuid
 from datetime import datetime, timezone
 from pathlib import Path
 
-from dyno import __version__, hybrid, lab, protocol, technician
+from dyno import __version__, hybrid, ifeval, lab, protocol, technician
 from dyno.backends.scripted import Scripted
-from dyno.backends.transport import Chat, SystemOne, doctor
+from dyno.backends.transport import doctor
+from dyno.config import DEFAULTS, METADATA, ROOT, settings
+from dyno.config import TECHNICIAN_CASES as TECHNICIAN_CASES
+from dyno.config import resolve as resolve
 from dyno.protocol import ServiceError, trial
 from dyno.report import render
-from dyno.results import agent_summary, bench_summary, compare, configuration, digest, fingerprint
+from dyno.results import (
+    agent_summary,
+    bench_summary,
+    compare,
+    configuration,
+    digest,
+    fingerprint,
+    instruction_scores,
+    task_summary,
+)
 from dyno.telemetry.memory import RSS
 
-ROOT = Path(__file__).resolve().parent
-BOARD_CASES = ROOT / "suites/board_lab/cases.json"
-TECHNICIAN_CASES = ROOT / "suites/technician/technician.json"
-FIELD_CASES = ROOT / "suites/technician/field-check.json"
 BENCH = "Write the integers 1 through 500 in order, separated by spaces."
-DEFAULTS = dict(
-    mode="native",
-    timeout=90.0,
-    budget_ms=None,
-    max_turns=6,
-    split="smoke",
-    temperature=0.0,
-    max_tokens=256,
-    warmups=1,
-    order_seed=100,
-    seed=None,
-    repeat=1,
-    key_env=None,
-    pid=None,
-    cases=str(BOARD_CASES),
-)
-METADATA = {
-    "capabilities": {k: "unknown" for k in ("native", "json", "decision", "streaming")},
-    "model": dict(alias=None, revision=None, artifact_sha256=None, format=None, quantization=None),
-    "device": dict(target=None, soc=None, os=None, driver=None, firmware=None, power_profile=None),
-    "runtime": dict(
-        interface="chat-completions",
-        backend=None,
-        packaging=None,
-        versions={},
-        image_digest=None,
-        requested_compute=None,
-        observed_compute=None,
-    ),
-    "inference": dict(
-        template_hash=None,
-        tokenizer=None,
-        thinking=None,
-        context=None,
-        cache_policy=None,
-        concurrency=1,
-    ),
-}
-ALIASES = dict(protocol="mode", repeats="repeat", request_timeout_s="timeout")
-EVAL_KEYS = {"repeat", "split", "warmups", "max_turns", "order_seed", "timeout", "budget_ms"}
-
-
-def resolve(args):
-    cli = vars(args).copy()
-    config = lab.strict_json(Path(cli["config"]).read_text()) if "config" in cli else {}
-    if type(config) is not dict:
-        raise ValueError("expected config object")
-    opts = DEFAULTS.copy()
-    if args.command == "bench":
-        opts.update(repeat=10, max_tokens=128)
-    metadata = {k: v.copy() for k, v in METADATA.items()}
-    for section, data in config.items():
-        if section == "model" and isinstance(data, str):
-            opts["model"] = data
-        elif section in metadata or section == "evaluation":
-            if type(data) is not dict:
-                raise ValueError("expected metadata object")
-            for k, value in data.items():
-                key = ALIASES.get(k, k)
-                if (
-                    section == "evaluation"
-                    and key in EVAL_KEYS
-                    or section == "inference"
-                    and key in ("temperature", "max_tokens", "mode", "seed")
-                ):
-                    opts[key] = value
-                elif section == "model" and key == "alias":
-                    opts["model"] = value
-                elif section == "device" and key == "target":
-                    opts["target"] = value
-                elif key in metadata.get(section, {}):
-                    metadata[section][key] = value
-                else:
-                    raise ValueError("unknown metadata setting")
-        elif section in DEFAULTS or section in ("url", "target"):
-            opts[section] = data
-        else:
-            raise ValueError("unknown config setting")
-    opts.update(cli)
-    workload = opts.get("workload", "agent")
-    single = workload in technician.WORKLOADS
-    opts.setdefault("suite", "technician" if single else "board")
-    if single and opts["suite"] != "technician":
-        raise ValueError("classify and extract require the technician suite")
-    if opts["suite"] == "technician" and "cases" not in cli and "cases" not in config:
-        opts["cases"] = str(TECHNICIAN_CASES)
-    if not Path(opts["cases"]).is_file() and opts["cases"] in (
-        "cases.json",
-        "technician.json",
-        "field-check.json",
-    ):
-        opts["cases"] = str(
-            {
-                "cases.json": BOARD_CASES,
-                "technician.json": TECHNICIAN_CASES,
-                "field-check.json": FIELD_CASES,
-            }[opts["cases"]]
-        )
-    if "interface" in cli:
-        metadata["runtime"]["interface"] = cli["interface"]
-    interface = metadata["runtime"]["interface"]
-    if opts.get("hybrid") and (
-        workload != "extract" or interface != "systemone" or opts.get("rules")
-    ):
-        raise ValueError("--hybrid requires --workload extract and the systemone interface")
-    if (opts.get("rules") or interface == "systemone" or "interface" in cli) and not single:
-        raise ValueError("rules and decision interfaces require --workload classify or extract")
-    if single and "mode" in cli:
-        raise ValueError("--mode applies to the agent only")
-    if opts.get("rules"):
-        if any(k in cli for k in ("config", "interface", "model", "url", "target", "key_env")):
-            raise ValueError("the rules baseline runs locally without a deployment config")
-        opts.update(model="rules-v1", target=platform.node())
-        metadata["runtime"].update(interface="rules", backend="python", packaging="source")
-    elif single and interface not in ("chat-completions", "systemone"):
-        raise ValueError("choose --interface chat-completions or systemone")
-    for k in ("model", "url", "target"):
-        if k == "url" and opts.get("rules"):
-            continue
-        if not isinstance(opts.get(k), str) or not opts[k].strip():
-            raise ValueError("missing --" + k)
-    for k in ("repeat", "max_tokens", "max_turns", "warmups", "order_seed", "pid", "seed"):
-        value = opts[k]
-        if value is None and k in ("pid", "seed"):
-            continue
-        if (
-            type(value) is not int
-            or (k == "warmups" and value < 0)
-            or (k not in ("warmups", "order_seed", "seed") and value < 1)
-        ):
-            raise ValueError("invalid " + k)
-    for k in ("temperature", "budget_ms", "timeout"):
-        v = opts[k]
-        if v is None and k == "budget_ms":
-            continue
-        if (
-            type(v) not in (int, float)
-            or not math.isfinite(v)
-            or v < 0
-            or (v == 0 and k != "temperature")
-        ):
-            raise ValueError("invalid " + k)
-        opts[k] = float(v)
-    if opts["mode"] not in ("native", "json") or opts["split"] not in lab.SPLITS:
-        raise ValueError("invalid mode or split")
-    if metadata["inference"]["concurrency"] != 1:
-        raise ValueError("only serial execution supported")
-    if any(
-        value not in ("unknown", "supported", "unsupported", "integration_error")
-        for value in metadata["capabilities"].values()
-    ):
-        raise ValueError("invalid capability declaration")
-    if opts.get("rules"):
-        return opts, metadata, technician.Rules()
-    adapter = SystemOne if interface == "systemone" else Chat
-    backend = adapter(opts["url"], opts["model"], opts["key_env"], opts["timeout"])
-    return opts, metadata, backend
 
 
 def now():
@@ -191,18 +41,22 @@ def write(path, value):
     temp.replace(path)
 
 
-def settings(opts):
-    return {k: opts[k] for k in ("max_tokens", "temperature", "seed") if opts[k] is not None}
-
-
 def manifest(opts, metadata, cases, order, synthetic, bench):
     mode = "streaming" if bench else opts["mode"]
     workload = "bench" if bench else opts.get("workload", "agent")
+    if workload == "ifeval":
+        mode = "text"
     single = workload in technician.WORKLOADS
     rules = opts.get("rules", False)
     model = dict(metadata["model"], alias=opts["model"])
     device = dict(metadata["device"], target=opts["target"])
     runtime = metadata["runtime"].copy()
+    # Leave the original v1 fingerprint unchanged for configurations without new fields.
+    if model.get("name") is None:
+        model.pop("name", None)
+    for key in ("server", "engine", "fallback", "evidence_source", "evidence_scope"):
+        if runtime.get(key) is None:
+            runtime.pop(key, None)
     if single:
         mode = runtime["interface"] + "-" + workload
         if opts.get("hybrid"):
@@ -240,13 +94,20 @@ def manifest(opts, metadata, cases, order, synthetic, bench):
                 if "tests" not in p.relative_to(ROOT).parts
             }
         ),
-        grader_hash=fingerprint(
-            [digest((ROOT / f).read_bytes()) for f in ("lab.py", "grading.py")]
-        ),
-        policy_hash=fingerprint(protocol.conversation("", mode)),
-        tool_schema_hash=fingerprint(protocol.TOOLS),
-        protocol_hash=digest((ROOT / "protocol.py").read_bytes()),
     )
+    if workload == "ifeval":
+        contract, hashes = ifeval.contract(opts["split"])
+        evaluation.update(contract)
+        prov.update(hashes)
+    else:
+        prov.update(
+            grader_hash=fingerprint(
+                [digest((ROOT / f).read_bytes()) for f in ("lab.py", "grading.py")]
+            ),
+            policy_hash=fingerprint(protocol.conversation("", mode)),
+            tool_schema_hash=fingerprint(protocol.TOOLS),
+            protocol_hash=digest((ROOT / "protocol.py").read_bytes()),
+        )
     if opts.get("suite") == "technician" and not bench:
         prov["technician_hash"] = digest((ROOT / "technician.py").read_bytes())
         if single:
@@ -265,6 +126,8 @@ def manifest(opts, metadata, cases, order, synthetic, bench):
     m = dict(
         schema_version=1,
         run_id=uuid.uuid4().hex,
+        experiment_id=opts.get("experiment_id"),
+        profile_id=opts.get("profile_id"),
         started=now(),
         finished=None,
         complete=False,
@@ -291,7 +154,10 @@ def manifest(opts, metadata, cases, order, synthetic, bench):
         rss_pid=opts["pid"],
     )
     if synthetic:
-        m["declared"].update(native="supported", json="supported")
+        if workload == "ifeval":
+            m["declared"]["text"] = "supported"
+        else:
+            m["declared"].update(native="supported", json="supported")
     if single:
         m["decision_contract"] = policy
         m["declared"][mode] = (
@@ -326,9 +192,13 @@ def execute(opts, metadata, backend):
     workload = opts.get("workload", "agent")
     single = workload in technician.WORKLOADS
     bench = opts["command"] == "bench"
-    cases = (
-        [] if bench else [c for c in lab.load_cases(opts["cases"]) if c["split"] == opts["split"]]
-    )
+    text = workload == "ifeval"
+    if text:
+        cases, score = ifeval.load(opts["split"])
+    elif bench:
+        cases = []
+    else:
+        cases = [c for c in lab.load_cases(opts["cases"]) if c["split"] == opts["split"]]
     if not bench and not cases:
         raise ValueError("empty split")
     if opts.get("suite") == "technician":
@@ -352,6 +222,8 @@ def execute(opts, metadata, backend):
         (path / "cases.json").write_bytes(data)
 
     def save():
+        if not local:
+            m["observed"].update(backend.observations())
         write(path / "manifest.json", safe(m))
 
     save()
@@ -363,6 +235,8 @@ def execute(opts, metadata, backend):
     def run_one(case):
         if bench:
             return stream_trial(backend, opts)
+        if text:
+            return ifeval.trial(backend, case, settings(opts), score)
         if opts.get("hybrid"):
             return hybrid.trial(backend, case)
         if single:
@@ -376,7 +250,7 @@ def execute(opts, metadata, backend):
             probe = dict(status="unknown", reason="declared unsupported, probe skipped")
         elif synthetic:
             probe = dict(status="supported", reason="scripted fixture")
-        elif bench or single:
+        elif bench or single or text:
             probe = dict(status="unknown")
         else:
             probe = doctor(backend, mode, settings(opts))
@@ -392,6 +266,13 @@ def execute(opts, metadata, backend):
                 else:
                     result = run_one(None if bench else cases[0])
                 m["warmups"].append(result)
+                if text:
+                    probe.update(
+                        status="integration_error"
+                        if result["status"] == "infra_error"
+                        else "supported",
+                        reason="unscored text warm-up",
+                    )
                 if single:
                     probe.update(
                         status="supported"
@@ -425,6 +306,8 @@ def execute(opts, metadata, backend):
                         )
                     else:
                         row = run_one(case)
+                        if text and row["status"] in ("pass", "fail"):
+                            probe.update(status="supported", reason="completed text request")
                         if bench and row["status"] == "ok":
                             probe.update(status="supported", reason="completed stream")
                         elif bench and row.get("capability") == "unsupported":
@@ -442,6 +325,9 @@ def execute(opts, metadata, backend):
             memory = rss.stop()
     if bench:
         summary = bench_summary(rows)
+    elif text:
+        summary = task_summary(cases, opts["repeat"], rows, opts["budget_ms"])
+        summary.update(instruction_scores(rows))
     elif single:
         summary = technician.summary(rows, opts["budget_ms"])
         if opts.get("hybrid"):
@@ -460,8 +346,9 @@ def execute(opts, metadata, backend):
         workload=m["workload"],
         timing_scope="local process" if local else "client-observed service latency",
     )
+    summary.update(profile_id=m["profile_id"], experiment_id=m["experiment_id"])
     if not local:
-        m["observed"]["served_models"] = sorted(backend.observed)
+        summary.update(backend.observations())
     write(path / "summary.json", safe(summary))
     m.update(complete=True, finished=now())
     save()
@@ -469,29 +356,42 @@ def execute(opts, metadata, backend):
 
 
 def demo(args):
+    text = getattr(args, "suite", "board") == "ifeval"
+    if text and args.mode != "native":
+        raise ValueError("--mode applies to the board demo only")
     path = Path(args.out)
     path.mkdir(mode=0o700, parents=True, exist_ok=False)
-    for name, expected in [("reference", 48), ("regression", 40)]:
+    total = 8 if text else 48
+    for name, expected in [("reference", total), ("regression", 4 if text else 40)]:
         opts = dict(
             DEFAULTS,
             mode=args.mode,
             command="demo",
-            split="main",
-            repeat=2,
+            split="smoke" if text else "main",
+            workload="ifeval" if text else "agent",
+            repeat=1 if text else 2,
             out=path / name,
             target="local",
             model=name,
         )
-        summary = execute(opts, METADATA, Scripted(name == "regression"))
+        backend = ifeval.Examples if text else Scripted
+        summary = execute(opts, METADATA, backend(name == "regression"))
         score = summary["strict"]
         print(f"synthetic {name} {score['count']}/{score['denominator']}")
-        if score != dict(count=expected, denominator=48, value=expected / 48):
+        if score != dict(count=expected, denominator=total, value=expected / total):
             raise ValueError("unexpected scripted score")
+        if text:
+            print(
+                f"strict instructions {summary['instruction_strict']['count']}/16 · loose prompts {summary['prompt_loose']['count']}/8"
+            )
     ok, report = compare(path / "reference", path / "regression")
     if not ok:
         raise ValueError(report)
     report += (
-        "\nThe regression stops after bay resolution on each main chain task. "
+        "\nDyno smoke prompts with scripted answers. Reproduce with "
+        "`dyno demo --suite ifeval --out runs/ifeval-replay`.\n"
+        if text
+        else "\nThe regression stops after bay resolution on each main chain task. "
         "Reproduce with a fresh output directory using "
         f"`dyno demo --mode {args.mode} --out runs/replay`.\n"
     )
