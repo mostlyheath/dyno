@@ -45,12 +45,32 @@ Only `pass` and `fail` are scored. An unsupported deployment is ineligible. An `
 
 ## Comparisons
 
+Choose the unit of comparison before reading gains and losses.
+
+| Command | Unit | What can vary |
+|---|---|---|
+| `compare`, paired HTML report | One case and repeat | Deployment details under a fixed evaluation and inference contract |
+| `experiment`, `analyze` | A distinct case passing every repeat | Strategy, model, protocol and inference settings on matched tasks |
+| `simulate` | A distinct case passing every repeat | Local routing and the choice of recorded direct model replies |
+
+### Strict trial comparisons
+
 Strict pairing uses case ID and repeat. Dyno checks for the full planned set, matching order, complete scored trials, matching fixture hashes, run kind, workload, evaluation policy, grader, tool contracts, protocol, budgets and decoding settings. It rejects duplicates. Artifact-specific tokenizer and template metadata can vary and appear in the diff.
 
 - A gain changes a failure to a pass. A loss changes a pass to a failure.
 - Shared successes and shared failures are counted separately. Paired latency changes use only shared successes.
 - Incompatible runs can be inspected side by side. Their scores are never pooled. Synthetic results describe the harness and cannot rank hardware.
 - Three repeats on 24 tasks yield 72 observations of 24 tasks. They do not establish 72 independent tasks. Check each task and each failure, particularly on small suites.
+
+### Comparing strategies
+
+The [strategy report](experiments.md#read-the-results) separates trial accuracy from case consistency. Suppose a case passes two of three repeats under strategy A and all three under B. B gains one consistent case. If A had failed all three, B would still gain one consistent case, while a strict trial comparison would count three gains.
+
+For fully scored runs, the 95% Wilson interval applies to the proportion of consistent cases. The two-sided exact McNemar test uses only cases where the strategies disagree on consistency. With five gains and two losses, seven cases inform that test. The unadjusted p-value is about 0.45. With no disagreements, Dyno reports 1. A large p-value does not establish equivalence.
+
+Dyno applies Holm correction across all fully scored pairs within a workload, including pairs that miss a deployment threshold. A simulation adjusts across all its policy pairs, even though the Markdown summary shows only changes from rules. The JSON includes raw `p` and adjusted `holm_p`. Changing the set of strategies can therefore change the adjusted values.
+
+These calculations assume independent cases. Related prompts and repeated tuning on the same examples weaken the evidence. Freeze the policy, task set and thresholds before an independent evaluation. Ranking uses observed accuracy and p95, with no statistical significance requirement. Read [edge eligibility](experiments.md#edge-deployment-candidates) separately.
 
 ## Timing and resources
 

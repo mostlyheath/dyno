@@ -128,6 +128,8 @@ def manifest(opts, metadata, cases, order, synthetic, bench):
         run_id=uuid.uuid4().hex,
         experiment_id=opts.get("experiment_id"),
         profile_id=opts.get("profile_id"),
+        environment=opts.get("environment", "unknown"),
+        deployment_target=opts.get("deployment_target", False),
         started=now(),
         finished=None,
         complete=False,
@@ -164,7 +166,7 @@ def manifest(opts, metadata, cases, order, synthetic, bench):
             m["declared"]["decision"] if runtime["interface"] == "systemone" else "unknown"
         )
     if opts.get("hybrid"):
-        m["routing_policy"] = "rules with System One on multiple targets"
+        m["routing_policy"] = f"rules with {runtime['interface']} on multiple targets"
         prov["routing_hash"] = digest((ROOT / "hybrid.py").read_bytes())
     m["fingerprint"] = fingerprint(configuration(m))
     return m
@@ -238,7 +240,7 @@ def execute(opts, metadata, backend):
         if text:
             return ifeval.trial(backend, case, settings(opts), score)
         if opts.get("hybrid"):
-            return hybrid.trial(backend, case)
+            return hybrid.trial(backend, case, settings(opts))
         if single:
             return technician.trial(backend, case, workload, settings(opts))
         if opts.get("suite") == "technician":
@@ -261,7 +263,7 @@ def execute(opts, metadata, backend):
             for _ in range(opts["warmups"]):
                 if opts.get("hybrid"):
                     # Warm the service even if the first measured case would stay local.
-                    result = technician.trial(backend, cases[0], workload, {})
+                    result = technician.trial(backend, cases[0], workload, settings(opts))
                     result["consulted"] = True
                 else:
                     result = run_one(None if bench else cases[0])
@@ -346,7 +348,12 @@ def execute(opts, metadata, backend):
         workload=m["workload"],
         timing_scope="local process" if local else "client-observed service latency",
     )
-    summary.update(profile_id=m["profile_id"], experiment_id=m["experiment_id"])
+    summary.update(
+        profile_id=m["profile_id"],
+        experiment_id=m["experiment_id"],
+        environment=m["environment"],
+        deployment_target=m["deployment_target"],
+    )
     if not local:
         summary.update(backend.observations())
     write(path / "summary.json", safe(summary))

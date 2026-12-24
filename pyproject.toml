@@ -13,6 +13,9 @@ license-files = ["LICENSE", "dyno/fonts/OFL.txt"]
 dependencies = []
 keywords = ["edge", "evaluation", "agents", "inference"]
 
+[project.optional-dependencies]
+yaml = ["PyYAML>=6"]
+
 [project.scripts]
 dyno = "dyno.cli:main"
 

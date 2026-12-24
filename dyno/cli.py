@@ -6,7 +6,7 @@ import os
 import sys
 import unittest
 
-from dyno import __version__, history, hybrid, lab, technician
+from dyno import __version__, experiment, history, hybrid, lab, simulate, technician
 from dyno.backends.transport import doctor
 from dyno.config import ROOT, plan, resolve, settings
 from dyno.report import render
@@ -39,6 +39,14 @@ def arguments(argv):
     parser.add_argument("--version", action="version", version=f"dyno {__version__}")
     sub = parser.add_subparsers(dest="command", required=True)
     sub.add_parser("check", help="run all offline tests")
+    analysis = sub.add_parser("analyze", help="compare saved strategies on matched tasks offline")
+    analysis.add_argument("directories", nargs="+", help="run directories with distinct names")
+    analysis.add_argument("--json", action="store_true", help="print machine-readable results")
+    matrix = sub.add_parser("experiment", help="run and rank a JSON or YAML experiment matrix")
+    matrix.add_argument("file")
+    matrix.add_argument("--out", help="fresh directory (default runs/NAME)")
+    matrix.add_argument("--profiles", default="profiles", help="trusted deployment profiles")
+    matrix.add_argument("--dry-run", action="store_true", help="check the matrix offline")
     demo = sub.add_parser("demo", help="run the known synthetic regression")
     demo.add_argument("--out", required=True)
     demo.add_argument("--suite", choices=("board", "ifeval"), default="board")
@@ -54,6 +62,13 @@ def arguments(argv):
     sub.add_parser("replay", help="evaluate a hybrid policy from recorded decisions").add_argument(
         "directory"
     )
+    sim = sub.add_parser(
+        "simulate", help="compare routing policies on saved extraction responses offline"
+    )
+    sim.add_argument("directories", nargs="+", help="matched direct model extraction runs")
+    sim.add_argument("--aliases", help="JSON mapping from extra sensor terms to read actions")
+    sim.add_argument("--json", action="store_true", help="include per-trial results as JSON")
+    sim.add_argument("--out", help="fresh directory for Markdown and JSON reports")
     pair = sub.add_parser("compare", help="print a paired Markdown report")
     pair.add_argument("reference")
     pair.add_argument("candidate")
@@ -93,7 +108,7 @@ def arguments(argv):
             p.add_argument(
                 "--hybrid",
                 action="store_true",
-                help="consult System One on multiple targets during extraction",
+                help="consult the model on multiple targets during extraction",
             )
             p.add_argument("--split", choices=lab.SPLITS, help="case split (smoke)")
         if command == "run":
@@ -129,6 +144,8 @@ def print_plan(result):
         runtime, artifact = item["runtime"], item["artifact"]
         name = artifact["name"] or item["request_fields"]["model"]
         print(f"\n{item['profile_id']} · {name} on {item['target']}")
+        role = "designated edge target" if item["deployment_target"] else "comparison only"
+        print(f"  Environment · {item['environment']} · {role}")
         if result["workload"] == "ifeval":
             print(
                 "  IFEval main · 541 prompts · optional scorer checked at run time"
@@ -163,6 +180,10 @@ def print_plan(result):
 
 
 def dispatch(args):
+    if args.command == "analyze":
+        return experiment.saved(args)
+    if args.command == "experiment":
+        return experiment.run(args)
     if args.command == "check":
         suite = unittest.defaultTestLoader.discover(
             str(ROOT / "tests"), top_level_dir=str(ROOT.parent)
@@ -188,6 +209,8 @@ def dispatch(args):
         print(args.out)
     elif args.command == "replay":
         print(json.dumps(hybrid.evaluate(args.directory), indent=2))
+    elif args.command == "simulate":
+        simulate.run(args)
     elif args.command == "compare":
         ok, report = compare(args.reference, args.candidate)
         print(report, end="")

@@ -2,7 +2,7 @@
 
 **Question to answer first.** On one device, how does changing the runtime for one model affect the number of tasks it gets right, the time users wait and the resources it consumes?
 
-This review describes [the 0.1.0 source at 1f1d93c](https://github.com/mostlyheath/dyno/tree/1f1d93c410f1ef8023e1550179bace5046d35951). Milestones 2A, 2B and 3 are implemented in this checkout. Later steps are proposals. See [Getting started](getting-started.md) for commands that work today.
+This review describes [the 0.1.0 source at 1f1d93c](https://github.com/mostlyheath/dyno/tree/1f1d93c410f1ef8023e1550179bace5046d35951). Milestones 2A, 2B and 3 are implemented in this checkout. The current CLI also supports [experiment matrices and routing simulation](experiments.md). Later milestones are proposals. See the [documentation index](README.md) for commands that work today.
 
 ## Follow one result through the harness
 
@@ -85,7 +85,7 @@ For example, two profiles tested with `run` and `bench` produce four rows. Filte
 | Column group | CSV columns |
 |---|---|
 | Identity | `run_id`, `experiment_id`, `profile_id`, `fingerprint`, `started_utc`, `kind` |
-| Deployment | `model`, `artifact_sha256`, `quantization`, `target`, `server`, `engine`, `interface`, `requested_compute`, `observed_compute`, `evidence_source` |
+| Deployment | `model`, `artifact_sha256`, `quantization`, `target`, `environment`, `deployment_target`, `server`, `engine`, `interface`, `requested_compute`, `observed_compute`, `evidence_source` |
 | Test | `workload`, `suite`, `split`, `grader`, `protocol`, `budget_ms`, `repeats` |
 | Quality | `planned`, `attempted`, `scored`, `passed`, `infra_error`, `unsupported`, `strict_rate`, `on_time_passes`, `task_p50_ms`, `task_p95_ms` |
 | Streaming | `streams`, `stream_errors`, `first_visible_n`, `first_visible_p50_ms`, `decode_n`, `decode_p50_tokens_s` |

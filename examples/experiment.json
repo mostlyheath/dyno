@@ -1,0 +1,8 @@
+{
+  "name": "technician-baseline",
+  "workloads": ["technician-classify", "technician-extract"],
+  "strategies": ["rules"],
+  "split": "main",
+  "repeats": 3,
+  "requirements": {"accuracy_min": 0.85}
+}

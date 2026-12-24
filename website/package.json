@@ -1,0 +1,20 @@
+{
+  "name": "dyno-docs",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs && python3 check.py",
+    "preview": "python3 -m http.server -b 127.0.0.1 -d dist 8708",
+    "deploy": "npm run build && cf deploy dist",
+    "test": "node browser.mjs"
+  },
+  "dependencies": {
+    "@fortawesome/free-brands-svg-icons": "7.3.1",
+    "@viz-js/viz": "3.32.0",
+    "cf": "1.4.0",
+    "highlight.js": "11.13.0",
+    "lucide-static": "1.96.0",
+    "markdown-it": "15.2.1",
+    "playwright-core": "1.66.1"
+  }
+}

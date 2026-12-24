@@ -4,15 +4,24 @@ from collections import Counter
 from pathlib import Path
 
 from dyno import technician as tech
-from dyno.lab import Invalid, load_cases, strict_json
+from dyno.lab import Invalid, load_cases
 from dyno.results import indexed, load_run
 
 
 def choose(prompt, ask):
     """Use local rules first. Escalate multiple candidates and abstain on unusable replies."""
     baseline = tech.Rules().decide(prompt, tech.questions("extract"))["decision"]
+    return resolve_multiple(prompt, ask, baseline)
+
+
+def resolve_multiple(prompt, ask, baseline):
     if baseline["action"] != "clarify" or len(tech.TARGET_PATTERN.findall(prompt)) < 2:
         return baseline
+    return consult(prompt, ask, baseline)
+
+
+def consult(prompt, ask, baseline):
+    """Accept only a grounded proposal, keeping the local decision on invalid output."""
     try:
         proposal = ask()
         tech.normalize(proposal, "extract", prompt)
@@ -30,16 +39,15 @@ class Replay(tech.Rules):
         self.consulted = True
         if "decision" in self.event:
             return self.event["decision"]
-        if self.event.get("finish_reason") != "stop" or self.event["message"].get("tool_calls"):
-            raise Invalid("invalid_response")
-        return strict_json(self.event["message"].get("content"))
+        return tech.chat_decision(self.event)
 
     def decide(self, prompt, specs):
         return dict(decision=choose(prompt, self.ask))
 
 
 class Live(tech.Rules):
-    def __init__(self, service):
+    def __init__(self, service, settings):
+        self.settings = settings
         self.service = service
         self.consulted = False
 
@@ -52,33 +60,56 @@ class Live(tech.Rules):
 
         def ask():
             self.consulted = True
-            response = self.service.decide(prompt, specs)
-            evidence["model_decision"] = response["decision"]
-            evidence["server_ms"] = response["server_ms"]
-            evidence["usage"] = response["usage"]
-            return response["decision"]
+            decision = tech.predict(self.service, prompt, "extract", self.settings, evidence)
+            evidence["model_decision"] = decision
+            evidence.pop("decision", None)
+            return decision
 
         return dict(decision=choose(prompt, ask), **evidence)
 
 
-def trial(service, case):
-    routed = Live(service)
+def trial(service, case, settings=None):
+    routed = Live(service, settings or {})
     row = tech.trial(routed, case, "extract", {})
     row["consulted"] = routed.consulted
     return row
 
 
-def evaluate(directory):
+def source(directory):
     m, rows = load_run(directory)
     if (
         m["workload"] != "extract"
         or m["kind"] != "live"
         or m.get("routing_policy")
+        or m["runtime"]["interface"] not in ("systemone", "chat-completions")
         or m["evaluation"]["suite"] != tech.SUITE
     ):
         raise ValueError("expected a live technician extraction run")
     indexed(directory, m, rows)
+    for key, row in zip(m["order"], rows):
+        if (row["id"], row["repeat"]) != (key["id"], key["repeat"]):
+            raise ValueError("trial ledger does not follow the planned order")
+        turns = row.get("turns")
+        if not isinstance(turns, list) or len(turns) != 1 or not isinstance(turns[0], dict):
+            raise ValueError("expected one recorded model response per trial")
+        event = turns[0]
+        if "consulted" in row or "model_decision" in event:
+            raise ValueError("expected direct model responses, found routing evidence")
+        if m["runtime"]["interface"] == "systemone":
+            if "decision" not in event:
+                raise ValueError("missing recorded decision")
+        elif (
+            "decision" in event
+            or not isinstance(event.get("message"), dict)
+            or "finish_reason" not in event
+        ):
+            raise ValueError("missing recorded chat response")
     cases = {c["id"]: c for c in load_cases(Path(directory) / "cases.json")}
+    return m, rows, cases
+
+
+def evaluate(directory):
+    m, rows, cases = source(directory)
     counts = Counter()
     results = []
     for row in rows:

@@ -1,8 +1,10 @@
 # Getting started
 
+[Documentation](README.md) · [Command reference](cli.md) · [Experiments](experiments.md) · [Testing an isolated edge device](edge-evaluation.md)
+
 ## First five minutes
 
-Python 3.9 or newer is sufficient for the offline commands. Start in the project root.
+Python 3.9 or newer is sufficient for this demo. Start in the project root.
 
 ```sh
 python3 -m dyno check
@@ -19,7 +21,7 @@ The demo writes two independent run folders, an interactive report and a Markdow
 
 ## Install the command
 
-Installation needs a Python build backend. The installed command uses only the standard library. For a source checkout on macOS or Linux, run the following.
+Installation needs a Python build backend. The core command uses only the standard library. [YAML experiments](experiments.md) and the [full IFEval suite](ifeval.md) have optional dependencies. For a source checkout on macOS or Linux, run the following.
 
 ```sh
 python3 -m venv .venv
@@ -44,6 +46,7 @@ Read the [GenieX](../examples/profiles/iq9-geniex.json) and [llama-server](../ex
 
 | Setting | How Dyno uses it |
 |---|---|
+| `environment`, `deployment_target` | Top-level fields for [edge recommendations](experiments.md#edge-deployment-candidates). Set the environment to `development`, `edge` or `unknown`. Only designated edge devices belong in the deployment ranking. |
 | `model.name` | The common model label for selection. Defaults to `model.alias`. |
 | `model.alias` | The specific model ID sent to that server. Two servers can have different names for the same weights. |
 | `device.target`, `runtime.server`, `runtime.requested_compute` | Exact matches for `--target`, `--runtime`, `--compute`. A compute filter selects a profile. Configure placement on the server itself. |
@@ -121,7 +124,7 @@ dyno run --config baseline.local.json --workload extract --split main --out runs
 dyno run --config baseline.local.json --suite technician --workload agent --split main --out runs/agent
 ```
 
-Classification and extraction use one call. Chat models must produce strict JSON. Only multi-turn agents use `--mode native` or `--mode json`. The technician suite is automatic for one-call workloads. Use `--suite technician` for agent runs.
+Direct classification and extraction use one model call per trial. Local rules use none. Chat models must produce strict JSON. Only multi-turn agents use `--mode native` or `--mode json`. The technician suite is automatic for one-call workloads. Use `--suite technician` for agent runs.
 
 ### Fixed-choice services and hybrid routing
 
@@ -133,7 +136,7 @@ dyno replay runs/decisions
 dyno run --config decision.local.json --workload extract --hybrid --split main --out runs/combined
 ```
 
-Replay uses recorded decisions locally to estimate how often a policy would have consulted the model. It cannot measure that policy's latency. A live hybrid run calls the service only on selected trials, plus a direct unscored warm-up by default. Try the additional 16 public challenge cases with `--cases field-check.json --split holdout`. Use fresh inputs for independent validation.
+Use [`dyno simulate`](experiments.md#simulate-routing-offline) to compare multiple policies. Replay uses recorded decisions locally to estimate how often a policy would have consulted the model. It cannot measure that policy's latency. A live hybrid run calls the service only on selected trials, plus a direct unscored warm-up by default. Try the additional 16 public challenge cases with `--cases field-check.json --split holdout`. Use fresh inputs for independent validation.
 
 ## Measure serving speed
 
@@ -154,7 +157,7 @@ dyno export runs --out runs/benchmarks.csv
 
 Open the file in a spreadsheet. Dyno scans the directory recursively, so you can also point it at one experiment or one run. It rebuilds the CSV from the original files each time. Keep those folders and store any manual notes separately. Exporting a smaller directory to the same path replaces the table with just that selection.
 
-For the board demo alone, expect these values in a few of the [46 columns](roadmap.md#2b--rebuild-a-flat-history-from-the-artifacts). Format `strict_rate` as a percentage in the spreadsheet. Exporting over an earlier 39-column Dyno file rebuilds it with the seven new instruction-following columns. Other workloads leave those cells blank.
+For the board demo alone, expect these values in a few of the [48 columns](roadmap.md#2b--rebuild-a-flat-history-from-the-artifacts). Format `strict_rate` as a percentage in the spreadsheet. Exporting over an earlier 39- or 46-column Dyno file rebuilds it with the current fields, including `environment` and `deployment_target`. Older runs default to `unknown` and `false`.
 
 | kind | model | workload | scored | passed | strict_rate |
 |---|---|---|---:|---:|---:|
@@ -180,4 +183,4 @@ Rows sort by UTC start time and run ID. Matching copies of a run count once. Dyn
 
 `dyno report DIRECTORY --out FILE.html` builds a new, self-contained report without inference. Add `--reference DIRECTORY` for a compatible pair. Reports contain prompts and responses. Store them privately.
 
-A scored model error is an experiment result and does not cause a nonzero exit. A failed probe, unsupported deployment or service error returns 1. Invalid input and incompatible strict comparisons return 2. Interrupts return 130. If a run was interrupted, inspect the partial ledger with `dyno failures` and use a new directory to run again.
+A scored task failure alone does not make `dyno run` exit unsuccessfully. A failed `doctor` probe, unsupported deployment or service error returns 1. See [exit codes](cli.md#exit-codes-and-troubleshooting) for matrix and export behavior. Invalid input and incompatible strict comparisons return 2. Interrupts return 130. If a run was interrupted, inspect the partial ledger with `dyno failures` and use a new directory to run again.

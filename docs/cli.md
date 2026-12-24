@@ -1,0 +1,75 @@
+# CLI reference
+
+[Documentation](README.md) · [Installation](getting-started.md#install-the-command) · [Deployment profiles](getting-started.md#select-a-deployment-profile)
+
+Use `dyno` after installation or `python3 -m dyno` from the repository root. Run `dyno COMMAND --help` for every option. Uppercase words below are placeholders. Paths are relative to the working directory. Use a fresh output directory or report filename. CSV export can refresh a previous Dyno CSV.
+
+## Collect evidence
+
+| Command | Contacts a server? | Result |
+|---|---|---|
+| `dyno check` | No | Runs the installed offline tests. |
+| `dyno demo --out DIR` | No | Creates scripted reference and regression runs, a comparison and an HTML report. Add `--suite ifeval` for instruction following. |
+| `dyno plan --profile ID` | No | Lists the matching profile, declared support, request fields and missing evidence. Use `--json` for automation. |
+| `dyno doctor --profile ID` | Yes | Probes the selected chat agent tool protocol. For extraction and IFEval, use a smoke run instead. |
+| `dyno run --profile ID --out DIR` | Yes | Evaluates a workload and saves a [run directory](getting-started.md#inspect-the-files). |
+| `dyno run --rules --workload extract --out DIR` | No | Uses local rules. Also supports `classify`. |
+| `dyno bench --profile ID --out DIR` | Yes | Measures serial text streams on a separate prompt. Requires a streaming chat endpoint. |
+| `dyno experiment FILE` | For model and hybrid strategies | Executes a [JSON or YAML matrix](experiments.md). Defaults to `runs/NAME`. Add `--dry-run` to validate and list jobs offline. |
+
+A profile ID names a trusted JSON file in `profiles/`. Use `--profiles DIR` to change the directory. For `doctor`, `run` and `bench`, you can replace `--profile ID` with `--config FILE` for one standalone deployment. A profile needs `runtime.server`. Keep endpoint overrides and local rules separate from profile selectors. [Review what a config can send](../SECURITY.md#using-dyno-safely).
+
+### Workload names
+
+| Task | `run` flags | Experiment workload |
+|---|---|---|
+| Board agent | `--workload agent` (default) | `board-agent` |
+| Agent on technician fixtures | `--workload agent --suite technician` | Use `run` directly |
+| Sensor classification | `--workload classify` | `technician-classify` |
+| Target extraction | `--workload extract` | `technician-extract` |
+| Selective model calls | `--workload extract --hybrid` | `technician-extract` with strategy `hybrid` |
+| Instruction following | `--workload ifeval` | `ifeval` |
+
+### Defaults that affect comparisons
+
+| Setting | Default | Meaning |
+|---|---|---|
+| `--split` | `smoke` for `run`, `main` for experiments | Use `--cases field-check.json --split holdout` for the separate technician challenge file. |
+| `--repeat` | 1 task pass or 10 streams | Experiment files use `repeats`. Repetitions share the same cases. |
+| `--warmups` | 1 | Unscored. Hybrid warms the service directly. |
+| `--order-seed` | 100 | Controls case shuffling. `--seed` requests a model sampling seed separately. |
+| `--mode` | `native` | Agent tool protocol. `json` uses prompt-based calls. One-turn workloads handle their own formats. |
+| `--max-turns` | 6 | Agent turns including the final response. |
+| `--max-tokens` | 256 for typical tasks, 128 for streams, 2048 for main IFEval | Chat output cap per turn. System One receives no generation settings. |
+| `--timeout` | 90 seconds | Transport timeout. `--budget-ms` separately scores on-time passes and defaults to unset. |
+
+## Inspect saved evidence offline
+
+Give these commands a run directory containing `manifest.json` and `trials.jsonl`. For an experiment, use the subdirectory for a specific workload and strategy. Only `export` searches nested directories.
+
+| Command | When to use it |
+|---|---|
+| `dyno failures RUN` | Inspect failed, unsupported or interrupted trials. |
+| `dyno report RUN --out FILE.html` | Browse a single trace set. Add `--reference BASE` for a strictly compatible pair. |
+| `dyno compare BASE CANDIDATE` | Find trial-level regressions under the [same evaluation and inference contract](methodology.md#comparisons). Prints Markdown. |
+| `dyno analyze RUN_A RUN_B` | Compare complete strategies with matching tasks and evaluation settings. Use distinct directory names. `--json` includes all pairwise tests. Experiment thresholds do not carry over. |
+| `dyno replay DIRECT` | Print JSON for the original hybrid policy on one direct extraction run. |
+| `dyno simulate DIRECT_A DIRECT_B` | [Compare routing policies](experiments.md#simulate-routing-offline) on one or more direct extraction runs. Add `--out DIR` for Markdown and JSON. |
+| `dyno export DIR --out FILE.csv` | Rebuild the [history table](getting-started.md#build-a-csv-history) from complete runs. |
+
+## Exit codes and troubleshooting
+
+| Code | What to check |
+|---|---|
+| 0 | The command succeeded. A scored task failure can still return 0. A successful experiment may have no eligible edge target. |
+| 1 | Check the command's output. Possibilities include a failed self-test, empty plan, unsuccessful probe, unscored trials, stream errors, no qualifying strategy for a workload or a partial CSV export. |
+| 2 | Check arguments, files, configuration, output paths and comparison compatibility. |
+| 130 | Interrupted. Inspect the partial run and rerun into a fresh directory. |
+
+**No matching profile.** Check the filename stem, directory, `runtime.server`, workload and declared capabilities with `dyno plan --profile ID --workload extract --json`. A plan checks local settings only.
+
+**Strict comparison unavailable.** Compare the manifest workload, evaluation, order, provenance and inference sections. For a rules versus model question, use `analyze` on matched task runs. For different tasks or incomplete results, inspect each separately.
+
+**No edge candidates.** Open the original experiment's `results.json`. Check the workload's `results` entries for `environment`, `deployment_target`, coverage and `reasons`. Older runs lack a target declaration. Collect a fresh run on the [intended device](edge-evaluation.md).
+
+**No decode speed.** Check stream errors, token usage and visible chunk counts. A valid time to first visible text can coexist with an unknown decode rate. See [timing limits](methodology.md#timing-and-resources).

@@ -13,6 +13,8 @@ BOARD_CASES = ROOT / "suites/board_lab/cases.json"
 TECHNICIAN_CASES = ROOT / "suites/technician/technician.json"
 FIELD_CASES = ROOT / "suites/technician/field-check.json"
 DEFAULTS = dict(
+    environment="unknown",
+    deployment_target=False,
     mode="native",
     timeout=90.0,
     budget_ms=None,
@@ -101,6 +103,12 @@ def configure(cli, config):
         else:
             raise ValueError("unknown config setting")
     opts.update(cli)
+    if opts["environment"] not in ("development", "edge", "unknown"):
+        raise ValueError("environment must be development, edge or unknown")
+    if type(opts["deployment_target"]) is not bool:
+        raise ValueError("deployment_target must be a boolean")
+    if opts["deployment_target"] and opts["environment"] != "edge":
+        raise ValueError("deployment_target requires environment=edge")
     workload = opts.get("workload", "agent")
     single = workload in technician.WORKLOADS
     if (single or workload == "ifeval" or opts["command"] == "bench") and "mode" in cli:
@@ -251,10 +259,8 @@ def check_workload(opts, meta):
     workload = opts.get("workload", "agent")
     single = workload in technician.WORKLOADS
     interface = meta["runtime"]["interface"]
-    if opts.get("hybrid") and (
-        workload != "extract" or interface != "systemone" or opts.get("rules")
-    ):
-        raise ValueError("--hybrid requires --workload extract and the systemone interface")
+    if opts.get("hybrid") and (workload != "extract" or opts.get("rules")):
+        raise ValueError("--hybrid requires --workload extract and a live model")
     if (
         opts.get("rules")
         or interface == "systemone"
@@ -353,6 +359,8 @@ def plan(args):
             dict(
                 profile_id=opts["profile_id"],
                 target=opts["target"],
+                environment=opts["environment"],
+                deployment_target=opts["deployment_target"],
                 artifact={k: v for k, v in model.items() if k != "alias"},
                 runtime=runtime,
                 capability=required,

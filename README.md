@@ -4,7 +4,9 @@
 
 How much of a task should you give a small model? Dyno lets you test a rules engine, one model decision, a hybrid application, or a multi-turn agent on the same requests. It records the actions, observations, final answers and elapsed time so you can inspect exactly where a system failed.
 
-Python 3.9+ · No runtime dependencies · Apache 2.0
+Python 3.9+ · Standard-library core · Apache 2.0
+
+[Documentation site](https://dyno.mostlyheath.com/) · [Local guides](docs/README.md) · [CLI reference](docs/cli.md) · [Experiments](docs/experiments.md) · [Edge evaluations](docs/edge-evaluation.md)
 
 ## Try it in two commands
 
@@ -30,6 +32,12 @@ The comparison should show **8 losses, 0 gains and 40 shared successes**. Use a 
 ![Dyno showing the missing temperature read in the scripted regression](docs/demo.png)
 
 </details>
+
+## Compare strategies
+
+Run a [multi-workload experiment](docs/experiments.md) offline with `python3 -m dyno experiment examples/experiment.json`. Add deployment profiles to compare rules, direct model calls and hybrid routing against accuracy, latency and wrong-target limits. Use `dyno analyze` to compare saved runs without contacting a model.
+
+With saved direct extraction runs, [simulate routing policies offline](docs/experiments.md#simulate-routing-offline) to see how many requests need a model, which readings target the wrong device and where a stronger local parser helps.
 
 ## What does a pass mean?
 
@@ -110,7 +118,7 @@ After the demo or any live runs, rebuild your [local results table](docs/getting
 python3 -m dyno export runs --out runs/benchmarks.csv
 ```
 
-Each finalized run gets one row. Filter by `experiment_id` and `profile_id` to find the task scores and streaming measurements for the same deployment. Filter by `kind=live` when studying model performance. The demo uses scripted responses.
+Each finalized run gets one row. Filter by `experiment_id` and `profile_id` to find the task scores and streaming measurements for the same deployment. Both development and edge servers produce `kind=live` rows. For deployment decisions, check the original experiment’s [edge ranking](docs/experiments.md#edge-deployment-candidates).
 
 ## What you can measure
 
@@ -126,7 +134,7 @@ The bundled tasks are small, public, synthetic examples. They are useful for fin
 - [Methodology](docs/methodology.md) defines the scores and the limits of comparisons.
 - [Creating evaluations](docs/creating-evals.md) walks through a custom case.
 - [Architecture](docs/architecture.md) explains what the model sees and where the simulator enforces policy.
-- [Architecture review and roadmap](docs/roadmap.md) walks through one result, the first Dragonwing comparison and the proposed CSV history.
+- [Architecture review and roadmap](docs/roadmap.md) walks through one result, the proposed Dragonwing comparison and CSV history.
 - [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) · [Changelog](CHANGELOG.md) · [Apache 2.0 license](LICENSE)
 
 Future work includes device-side memory and energy collectors, additional runtime adapters and hardware-in-the-loop evaluation.

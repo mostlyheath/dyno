@@ -13,6 +13,7 @@ from dyno.lab import Invalid, require, strict_json
 from dyno.results import (
     SCORED,
     bench_summary,
+    deployment_scope,
     digest,
     distribution,
     fingerprint,
@@ -30,13 +31,14 @@ LEGACY_FIELDS = (
     "task_p50_ms task_p95_ms "
     "streams stream_errors first_visible_n first_visible_p50_ms decode_n decode_p50_tokens_s"
 ).split()
-FIELDS = (
+IFEVAL_FIELDS = (
     LEGACY_FIELDS
     + (
         "instructions_scored instructions_passed instruction_strict_rate "
         "prompt_loose_rate instruction_loose_rate truncated truncation_unknown"
     ).split()
 )
+FIELDS = IFEVAL_FIELDS + ["environment", "deployment_target"]
 ARTIFACTS = {"manifest.json", "trials.jsonl", "summary.json"}
 
 
@@ -207,7 +209,10 @@ def history_row(path, m, summary, trials):
     model, runtime, evaluation = m["model"], m["runtime"], m["evaluation"]
     bench = m["workload"] == "bench"
     check_trials(path, m, trials, bench)
+    scope = deployment_scope(m)
     row = dict(
+        environment=scope["environment"],
+        deployment_target=str(scope["deployment_target"]).lower(),
         run_id=m["run_id"],
         experiment_id=m.get("experiment_id"),
         profile_id=m.get("profile_id"),
@@ -253,7 +258,10 @@ def write_csv(output, rows):
         raise ValueError("choose a .csv output path")
     if output.exists():
         with output.open("rb") as existing:
-            headers = [",".join(fields).encode("ascii") for fields in (FIELDS, LEGACY_FIELDS)]
+            headers = [
+                ",".join(fields).encode("ascii")
+                for fields in (FIELDS, IFEVAL_FIELDS, LEGACY_FIELDS)
+            ]
             if existing.readline(len(headers[0]) + 2).rstrip(b"\r\n") not in headers:
                 raise ValueError("refusing to replace a file without a Dyno CSV header")
     output.parent.mkdir(parents=True, exist_ok=True)

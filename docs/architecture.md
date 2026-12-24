@@ -5,6 +5,8 @@ flowchart LR
     D[Deployment profiles and flags] --> M[Profile selection]
     M -->|Offline| O[Plan]
     M -->|One live deployment| R
+    E[Experiment definition] --> M
+    E -->|One job per strategy and profile| R
     C[Case file] --> R[Serial runner]
     R -->|Prompt and public tools| B[Backend]
     B -->|Response| P[Protocol parser]
@@ -18,12 +20,17 @@ flowchart LR
     R -->|Timings and usage| L
     L --> V[Comparison and HTML report]
     L --> H[CSV history]
+    L --> A[Strategy analysis]
+    A --> K[General and edge rankings]
+    L -->|Direct extraction responses| T[Offline policy simulation]
 ```
 
 ## Boundaries
 
 - [CLI](../dyno/cli.py) selects a command and handles exit codes. [Configuration](../dyno/config.py) matches local profiles and checks workload compatibility. The offline plan stops here. A live command constructs one adapter for the selected endpoint.
 - [Runner](../dyno/runner.py) writes the trial order, starts a fresh trial for each case and appends each result before starting the next.
+- [Experiments](../dyno/experiment.py) validate a matrix, resolve each job and invoke the same runner as a single execution. Analysis groups results by workload and separates general rankings from eligible edge deployments. A matrix saves its thresholds in the experiment directory.
+- [Policy simulation](../dyno/simulate.py) reads direct extraction responses and reruns the technician grader locally. Routing sees the prompt and local decision before requesting the saved response. Simulation reports stay separate from measured run directories and hardware rankings.
 - [History](../dyno/history.py) checks each finalized run against its ledger, deduplicates by run ID and atomically replaces a derived CSV. It reads saved evidence offline and leaves the run files untouched.
 - [IFEval](../dyno/ifeval.py) loads a text suite, sends one prompt directly to Chat Completions and grades the public response. The smoke scorer uses the standard library. The full reference scorer is loaded only for the main split. Both paths bypass the simulator and tool parser.
 - [Backends](../dyno/backends/) accept public conversation data, tool definitions or question specifications. The scripted fixture uses only prompts and observations. Production adapters receive no fixture, simulator state, answer key or grading rules.

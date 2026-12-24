@@ -80,6 +80,23 @@ class ProfileTest(unittest.TestCase):
         self.assertNotIn(".invalid", str(plan))
         self.http.assert_not_called()
 
+    def test_deployment_declarations(self):
+        self.profile("edge", environment="edge", deployment_target=True)
+        self.profile("lab", environment="development")
+        self.profile("legacy")
+        self.profile("test", environment="edge")
+        self.profile("conflict", environment="development", deployment_target=True)
+        self.profile("missing", deployment_target=True)
+        self.profile("string", environment="edge", deployment_target="false")
+        self.profile("invalid", environment="other")
+        plan = self.cli("plan", *self.filters)
+        self.assertEqual(
+            {p["profile_id"]: p["deployment_target"] for p in plan["selected"]},
+            {"edge": True, "lab": False, "legacy": False, "test": False},
+        )
+        self.assertEqual(len(plan["skipped"]), 4)
+        self.http.assert_not_called()
+
     def test_ambiguous_and_contradictory_profiles(self):
         self.profile("one")
         self.profile("two")

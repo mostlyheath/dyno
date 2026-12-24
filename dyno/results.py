@@ -194,10 +194,20 @@ def configuration(m):
     config = {
         k: m[k] for k in ("kind", "model", "device", "runtime", "inference", "evaluation", "client")
     }
+    # Preserve fingerprints for runs without deployment declarations.
+    if m.get("environment", "unknown") != "unknown" or m.get("deployment_target"):
+        config.update(deployment_scope(m))
     config["contracts"] = {
         k: v for k, v in m["provenance"].items() if k not in ("commit", "software_hash")
     }
     return config
+
+
+def deployment_scope(m):
+    """Only explicitly designated live edge runs may inform deployment rankings."""
+    environment = m.get("environment", "unknown")
+    target = m["kind"] == "live" and environment == "edge" and m.get("deployment_target") is True
+    return dict(environment=environment, deployment_target=target)
 
 
 def deployment_note(m):
@@ -207,6 +217,9 @@ def deployment_note(m):
     runtime = m["runtime"]
     labels = [m.get("profile_id"), runtime.get("server"), runtime.get("engine")]
     parts = list(dict.fromkeys(str(label) for label in labels if label))
+    scope = deployment_scope(m)
+    parts.append(scope["environment"])
+    parts.append("designated edge target" if scope["deployment_target"] else "comparison only")
     if runtime.get("requested_compute"):
         parts.append(f"requested {runtime['requested_compute']}")
     if runtime.get("observed_compute"):

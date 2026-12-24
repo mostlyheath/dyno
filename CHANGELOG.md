@@ -4,6 +4,9 @@
 
 First public release candidate.
 
+- Simulate technician routing policies offline from recorded chat or decision responses. Compare call counts, consistency, wrong targets and unnecessary clarifications with optional sensor aliases.
+- Separate designated edge deployment candidates from general strategy comparisons. Record environment and target status in run artifacts and CSV history.
+- Run JSON or optional YAML experiment matrices, rank strategies against requirements and analyze paired case consistency offline. Hybrid extraction supports both Chat Completions and System One.
 - Run the offline regression demo with Python 3.9+ and inspect the eight expected losses in Markdown or a standalone interactive HTML report.
 - Evaluate simulated board agents, single-step classification and extraction, deterministic rules and selective hybrid routing across 76 synthetic cases.
 - Connect Chat Completions endpoints or a compatible fixed-choice service. Inspect tool evidence, policy violations and service failures separately.
