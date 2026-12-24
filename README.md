@@ -33,6 +33,18 @@ The comparison should show **8 losses, 0 gains and 40 shared successes**. Use a 
 
 </details>
 
+## Test a decision under small changes
+
+[Build a paired industrial stress test](docs/datasets.md) from 100 scenarios and five wordings each. Python computes the answer from the scenario facts. Optional model rewrites go through a separate review workflow. The default path stays offline.
+
+```sh
+python3 -m dyno generate industrial --out private/pairs
+python3 -m dyno freeze private/pairs
+python3 -m dyno validate private/pairs/frozen
+python3 -m dyno run --workload industrial --rules --cases private/pairs/frozen/cases.json --split main --out runs/pairs
+python3 -m dyno breakdown private/pairs/frozen runs/pairs
+```
+
 ## Compare strategies
 
 Test [250 industrial IoT decisions](docs/industrial.md) across eight categories with `python3 -m dyno run --workload industrial --rules --split main --out runs/plant`. Use the [industrial routing audit](docs/industrial.md#audit-the-router) to separate model performance from local coverage and spot repeated wording.

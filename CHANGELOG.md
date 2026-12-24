@@ -4,6 +4,7 @@
 
 First public release candidate.
 
+- Generate paired industrial stress tests, review optional model rewrites offline, verify frozen datasets and measure performance across wordings and contrast pairs.
 - Audit industrial routing on matched prompts, replay direct answers offline and separate industrial warm-ups from measured cases.
 - Evaluate 250 industrial decisions with rules, models or hybrid routing. Gate regressions in CI.
 - Explore matched run history in an offline dashboard and carry Python experiment archives to disconnected devices.

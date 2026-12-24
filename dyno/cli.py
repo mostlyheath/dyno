@@ -10,6 +10,7 @@ from dyno import (
     __version__,
     bundle,
     dashboard,
+    datasets,
     experiment,
     gate,
     history,
@@ -50,6 +51,7 @@ def arguments(argv):
     parser.add_argument("--version", action="version", version=f"dyno {__version__}")
     sub = parser.add_subparsers(dest="command", required=True)
     gate.register(sub)
+    datasets.register(sub)
     sub.add_parser("check", help="run all offline tests")
     analysis = sub.add_parser("analyze", help="compare saved strategies on matched tasks offline")
     analysis.add_argument("directories", nargs="+", help="run directories with distinct names")
@@ -221,6 +223,8 @@ def print_plan(result):
 
 
 def dispatch(args):
+    if hasattr(args, "handler"):
+        return args.handler(args)
     if args.command == "gate":
         return gate.run(args)
     if args.command == "bundle":

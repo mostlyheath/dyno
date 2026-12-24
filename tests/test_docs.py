@@ -105,3 +105,12 @@ class DocumentationTest(unittest.TestCase):
         data = json.loads(Path("runs/site-simulation/simulation.json").read_text())
         self.assertEqual(data["trials"], 54)
         self.assertFalse(data["deployment_target"])
+
+    def test_adversarial_pilot(self):
+        self.commands((ROOT / "docs/datasets.md").read_text())
+        frozen = Path("private/pairs/frozen")
+        manifest = json.loads((frozen / "manifest.json").read_bytes())
+        self.assertEqual(manifest["splits"], {"main": 400, "holdout": 100})
+        self.assertEqual(len(manifest["index"]), 500)
+        self.assertEqual(len(Path("runs/pairs/trials.jsonl").read_text().splitlines()), 400)
+        self.wire.assert_not_called()

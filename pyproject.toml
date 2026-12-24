@@ -30,6 +30,7 @@ namespaces = false
 dyno = [
     "report.html",
     "dashboard.html",
+    "review.html",
     "fonts/OFL.txt",
     "fonts/IBMPlex*-Latin1.woff2",
     "suites/industrial.json",

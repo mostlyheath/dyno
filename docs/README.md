@@ -8,6 +8,7 @@ Dyno measures how a model or application handles a task. For a technician reques
 |---|---|
 | See why a correct-looking answer failed | [Inspect a deliberate regression](getting-started.md#first-five-minutes) |
 | Connect an inference server | [Choose a profile](getting-started.md#select-a-deployment-profile) or [use a single config](getting-started.md#compare-two-agent-deployments) |
+| Create adversarial pairs and review generated requests | [Dataset generation and review](datasets.md) |
 | Evaluate industrial dispatch decisions | [Industrial IoT suite](industrial.md) |
 | Compare local rules, a decision model and a chat model | [Run a strategy experiment](experiments.md) |
 | Try routing changes without sending new requests | [Simulate policies from saved responses](experiments.md#simulate-routing-offline) |

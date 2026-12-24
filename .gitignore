@@ -45,6 +45,7 @@ secrets*
 *.html
 !dyno/report.html
 !dyno/dashboard.html
+!dyno/review.html
 report.md
 
 # Python and developer tools

@@ -2,6 +2,8 @@
 
 Can a small decision service handle plant dispatch requests as reliably as a chat model? This suite grades the action and unit ID together. The equipment, tickets and policies are fictional. No action controls a real system.
 
+For a separate stress test, [generate contrast pairs](datasets.md). Each pair changes a fact that should change the correct action or target. Five wordings test whether the decision survives a style change.
+
 ## Establish a baseline
 
 ```sh

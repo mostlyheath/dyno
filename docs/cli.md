@@ -4,6 +4,18 @@
 
 Use `dyno` after installation or `python3 -m dyno` from the repository root. Run `dyno COMMAND --help` for every option. Uppercase words below are placeholders. Paths are relative to the working directory. Use a fresh output directory or report filename. CSV export can refresh a previous Dyno CSV.
 
+## Build industrial datasets
+
+See [adversarial datasets](datasets.md) for the complete offline example, author profiles and review criteria. These commands use the analysis machine.
+
+| Command | Behavior |
+|---|---|
+| `dyno generate industrial --out DIR` | Create a deterministic draft. Set `--scenarios`, `--variations` and `--seed`. Supplying `--generators` and `--reviewer` enables live calls. |
+| `dyno validate DIR` | Verify a draft or frozen directory offline. A valid draft may still need review. |
+| `dyno review DIR --out FILE.html` | Open an offline review queue. Use a JSON filename to export structured rows or omit `--out` to print them. |
+| `dyno freeze DIR` | Require all pending decisions with `--decisions FILE` and save a new dataset at `DIR/frozen` or `--out PATH`. |
+| `dyno breakdown FROZEN RUN [RUN ...]` | Report scores by writer, scenario type and contrast pair. Repeat `--exclude-family NAME` to remove writers before scoring. |
+
 ## Collect evidence
 
 | Command | Contacts a server? | Result |

@@ -30,6 +30,7 @@ flowchart LR
 ## Boundaries
 
 - [CLI](../dyno/cli.py) selects a command and handles exit codes. [Configuration](../dyno/config.py) matches local profiles and checks workload compatibility. The offline plan stops here. A live command constructs one adapter for the selected endpoint.
+- The [scenario builder](../dyno/scenarios.py) computes answers from facts. Optional [author adapters](../dyno/authors.py) send only the source request and style to writers and the rewrite and public contract to reviewers. The [dataset commands](../dyno/datasets.py) prepare manual reviews and freeze fixtures for the runner. Authoring services are unnecessary during evaluation.
 - [Runner](../dyno/runner.py) writes the trial order, starts a fresh trial for each case and appends each result before starting the next.
 - [Experiments](../dyno/experiment.py) validate a matrix, resolve each job and invoke the same runner as a single execution. Analysis groups results by workload and separates general rankings from eligible edge deployments. A matrix saves its thresholds in the experiment directory.
 - [Policy simulation](../dyno/simulate.py) reads direct extraction responses and reruns the technician grader locally. Routing sees the prompt and local decision before requesting the saved response. Simulation reports stay separate from measured run directories and hardware rankings.

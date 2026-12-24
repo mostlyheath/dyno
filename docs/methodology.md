@@ -10,6 +10,10 @@ The board suite has 6 smoke, 24 main and 6 holdout cases. The technician suite h
 
 The [industrial suite](industrial.md#audit-the-router) uses one shared router for all hybrid strategies. Current industrial warm-ups send a separate, unscored prompt. A hash in the evaluation settings separates them from earlier runs that reused the first scored case. With warm-ups disabled, no extra prompt is sent. Matching trial order does not control for the order in which models were run, cache state or stochastic responses.
 
+### Adversarial evaluation
+
+The [paired dataset](datasets.md) groups related requests before splitting. Count the number of distinct pairs, scenarios, wordings and repeats separately. A scenario passes only if every selected wording and repeat passes. A pair passes only if both scenarios pass. The stress test deliberately overrepresents difficult cases. Estimate field accuracy separately on independently labeled traffic. A candidate that helped write or review its own evaluation may have an advantage even when it never sees the answer key.
+
 ## Deployment evidence
 
 The profile ID names the intended deployment. The optional experiment ID groups related executions. Neither ID participates in the fingerprint or relaxes the comparison rules. A matching model label alone cannot establish identical weights. Check the digest, precision, tokenizer and prompt template before attributing a difference to the server.

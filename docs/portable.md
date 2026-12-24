@@ -10,6 +10,8 @@ python3 -m dyno bundle examples/experiment.json --out study.pyz
 
 The executable archive contains Dyno's runner, published fixtures, the study specification and any explicit case file. Resolve case paths from your working directory. Review custom files for sensitive material. The builder leaves server profiles, credentials, model weights and previous runs behind. IFEval main needs a separate dataset and scorer and cannot travel in this format.
 
+For [paired industrial datasets](datasets.md), validate the frozen directory before bundling and point the study's `cases` field at its `cases.json`. The archive includes every split in the supplied file, including expected answers. Keep the frozen directory on the analysis machine. The device needs no writer or reviewer endpoints. Run `dyno breakdown FROZEN runs/field/industrial/*` after importing the results.
+
 ## Run on the device
 
 Copy the archive and verify the printed SHA-256 through a trusted channel. Run only archives you trust. An executable Python archive can run arbitrary code.
