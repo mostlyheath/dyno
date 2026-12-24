@@ -29,6 +29,7 @@ from dyno.results import (
     instruction_scores,
     task_summary,
 )
+from dyno.telemetry.linux import Sensors
 from dyno.telemetry.memory import RSS
 
 BENCH = "Write the integers 1 through 500 in order, separated by spaces."
@@ -263,6 +264,10 @@ def execute(opts, metadata, backend):
     def safe(obj):
         return obj if local else backend.clean(obj)
 
+    sensors = Sensors(opts.get("telemetry"))
+    if sensors.config:
+        m["telemetry"] = sensors.config
+        m["fingerprint"] = fingerprint(configuration(m))
     path = Path(opts["out"])
     path.mkdir(mode=0o700, parents=True, exist_ok=False)
     if data:
@@ -345,6 +350,7 @@ def execute(opts, metadata, backend):
                     ineligible = True
                     break
         rss.start()
+        sensors.start()
         batch_start = time.monotonic()
 
         def parallel_stream(key):
@@ -396,6 +402,7 @@ def execute(opts, metadata, backend):
                     raise KeyboardInterrupt
         finally:
             elapsed = time.monotonic() - batch_start
+            energy = sensors.stop()
             memory = rss.stop()
     if bench:
         summary = bench_summary(rows)
@@ -429,13 +436,21 @@ def execute(opts, metadata, backend):
         kind=m["kind"],
         run_id=m["run_id"],
         rss=memory,
-        energy=dict(joules=None, scope=None, reason="no energy collector"),
+        energy=energy,
         excluded_reason=(
             "synthetic fixture" if synthetic else probe["reason"] if ineligible else None
         ),
         workload=m["workload"],
         timing_scope="local process" if local else "client-observed service latency",
     )
+    if sensors.config:
+        successes = sum(r["status"] in ("pass", "ok") for r in rows)
+        joules = energy["joules"]
+        summary["joules_per_success"] = (
+            joules / successes
+            if successes and joules is not None and all(r.get("attempted", True) for r in rows)
+            else None
+        )
     summary.update(
         profile_id=m["profile_id"],
         experiment_id=m["experiment_id"],

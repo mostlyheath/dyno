@@ -17,6 +17,8 @@ Use `dyno` after installation or `python3 -m dyno` from the repository root. Run
 | `dyno bench --profile ID --out DIR` | Yes | Measures serial or concurrent text streams on a separate prompt. Requires a streaming chat endpoint. |
 | `dyno experiment FILE` | For model and hybrid strategies | Executes a [JSON or YAML matrix](experiments.md). Defaults to `runs/NAME`. Add `--dry-run` to validate and list jobs offline. |
 
+For `run`, `bench` and `experiment`, add `--telemetry FILE` to sample [local Linux sensors](methodology.md#linux-sensors). For `bench`, `--disable-thinking` requests visible output on compatible chat templates.
+
 A profile ID names a trusted JSON file in `profiles/`. Use `--profiles DIR` to change the directory. For `doctor`, `run` and `bench`, you can replace `--profile ID` with `--config FILE` for one standalone deployment. A profile needs `runtime.server`. Keep endpoint overrides and local rules separate from profile selectors. [Review what a config can send](../SECURITY.md#using-dyno-safely).
 
 ### Workload names

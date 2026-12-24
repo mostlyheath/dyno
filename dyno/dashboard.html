@@ -52,7 +52,7 @@ function draw(){
  const y=bench?'decode_p50_tokens_s':'accuracy'
  items.forEach(r=>{r.time=Date.parse(r.started_utc);r.x=r[axis.value];r.y=r[y]})
  const eligible=items.filter(r=>Number.isFinite(r.x)&&Number.isFinite(r.y)&&(bench?!r.stream_errors&&!r.token_errors:r.unscored===0))
- const front=eligible.filter(r=>!time&&!eligible.some(o=>o.x<=r.x&&o.y>=r.y&&(o.x<r.x||o.y>r.y))).sort((a,b)=>a.x-b.x)
+ const front=eligible.filter(r=>!time&&!eligible.some(o=>(axis.value!=="joules"||o.scope===r.scope)&&o.x<=r.x&&o.y>=r.y&&(o.x<r.x||o.y>r.y))).sort((a,b)=>a.x-b.x)
  $('#metric').textContent=bench?'Median decode speed · tokens/s':'Strict accuracy · %'
  $('#counts').textContent=eligible.length+' plotted / '+items.length+' runs'
  $('#legend').textContent=!eligible.length?'No matching complete measurements. Try another view or axis.':(time?'History in UTC. ':'Lower cost and higher scores are better. ')+ 'Numbers match the table. Runs with errors or missing measurements are omitted from the plot.'
@@ -75,7 +75,7 @@ function draw(){
  shape('text',{x:54+(w-104)*i/n,y:264,'text-anchor':'middle'},time?new Date(x).toISOString().slice(...(hi-lo>=86400000?[5,10]:[11,19])):fmt(x))
  }
  shape('text',{x:w/2,y:299,'text-anchor':'middle'},axis.selectedOptions[0].text)
- if(front.length)shape('polyline',{points:front.map(r=>[X(r),Y(r)].join(',')).join(' '),stroke:'#da5118','stroke-width':2,fill:'none'})
+ if(front.length&&(axis.value!=='joules'||new Set(front.map(r=>r.scope)).size===1))shape('polyline',{points:front.map(r=>[X(r),Y(r)].join(',')).join(' '),stroke:'#da5118','stroke-width':2,fill:'none'})
  const clusters=new Map()
  for(const r of eligible){
  const x=X(r), yy=Y(r), key=Math.round(x)+','+Math.round(yy)
@@ -85,7 +85,7 @@ function draw(){
  dot.onclick=()=>choose(r);dot.onkeydown=e=>{if(e.key==='Enter')choose(r)}
  }
  for(const list of clusters.values()){const r=list[0];shape('text',{x:X(r)+7,y:Y(r)-8},'#'+r.index+(list.length>1?' +'+(list.length-1):''))}
- const cols={index:'#',label:'Strategy',origin:'Scope',target:'Device',...(bench?{first_visible_p50_ms:'First ms',decode_p50_tokens_s:'tok/s',streams_per_s:'Streams/s',stream_errors:'Errors',token_errors:'Token errors'}:{accuracy:'Pass %',unscored:'Unscored',task_p95_ms:'p95 ms',wrong:'Wrong target',unsafe:'Unsafe',calls:'Calls',joules:'J/pass'}),memory_mb:'RSS MiB',date:'UTC'}
+ const cols={index:'#',label:'Strategy',origin:'Scope',target:'Device',...(bench?{first_visible_p50_ms:'First ms',decode_p50_tokens_s:'tok/s',streams_per_s:'Streams/s',stream_errors:'Errors',token_errors:'Token errors'}:{accuracy:'Pass %',unscored:'Unscored',task_p95_ms:'p95 ms',wrong:'Wrong target',unsafe:'Unsafe',calls:'Calls',joules:'J/pass'}),memory_mb:'RSS MiB',peak_c:'Peak °C',scope:'Sensor scope',date:'UTC'}
  $('thead').replaceChildren();const head=$('thead').insertRow()
  for(const [key,label] of Object.entries(cols)){
  const cell=document.createElement('th'),btn=document.createElement('button');btn.textContent=label+(key===sort?(sign===1?' ↑':' ↓'):'');cell.append(btn);cell.onclick=()=>{sign=sort===key?-sign:1;sort=key;draw()};head.append(cell)

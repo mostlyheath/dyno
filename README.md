@@ -128,6 +128,7 @@ Each finalized run gets one row. Filter by `experiment_id` and `profile_id` to f
 - **Correctness and reliability** — strict passes, repeated successes, incorrect actions, missed observations and attempted unauthorized writes.
 - **Speed** — client-observed task latency and successful tasks per minute, plus [serial and concurrent streaming benchmarks](docs/methodology.md#loaded-and-first-request-benchmarks).
 - **Memory** — optional RSS for one local process on Linux or macOS. Unavailable measurements stay unknown.
+- **Energy and temperature** — [optional Linux sensors](docs/methodology.md#linux-sensors) with explicit scope and coverage.
 
 The bundled tasks are small, public, synthetic examples. They are useful for finding regressions. For deployment decisions, bring representative cases and run the model on the target hardware. Dyno does not infer accelerator placement, engine speed or energy use from client timings.
 
@@ -142,6 +143,6 @@ The bundled tasks are small, public, synthetic examples. They are useful for fin
 - [Architecture review and roadmap](docs/roadmap.md) walks through one result, the proposed Dragonwing comparison and CSV history.
 - [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) · [Changelog](CHANGELOG.md) · [Apache 2.0 license](LICENSE)
 
-Future work includes device-side memory and energy collectors, additional runtime adapters and hardware-in-the-loop evaluation.
+Future work includes accelerator memory collectors, additional runtime adapters and hardware-in-the-loop evaluation.
 
 Dyno's code is licensed under [Apache 2.0](LICENSE). Reports embed [IBM Plex](https://github.com/IBM/plex) Sans and Mono under the [SIL Open Font License 1.1](dyno/fonts/OFL.txt). The Latin 1 web fonts come from `@ibm/plex-sans` 2.0.0 and `@ibm/plex-mono` 2.5.0.

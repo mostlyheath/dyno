@@ -55,3 +55,34 @@ class ToolTest(unittest.TestCase):
             data.writestr("../bad", "x")
         self.invoke("import", z, "--out", self.root / "invalid", code=2)
         self.assertFalse((self.root / "invalid").exists())
+
+    def test_sensor_coverage(self):
+        from dyno.telemetry.linux import calculate
+
+        cfg = dict(period_ms=250, channels={"power_uw": "power1_input"})
+        samples = [dict(t=t, power_uw=2000000) for t in [0, 0.25, 0.5]]
+        self.assertEqual(calculate(cfg, samples)["joules"], 1)
+        self.assertIsNone(calculate(cfg, samples[:2])["joules"])
+        samples[-1]["power_uw"] = None
+        self.assertIsNone(calculate(cfg, samples)["joules"])
+        cfg["channels"] = {"energy_uj": "counter"}
+        readings = [dict(t=0, energy_uj=50), dict(t=1, energy_uj=1000050)]
+        self.assertEqual(calculate(cfg, readings)["joules"], 1)
+        self.assertIsNone(calculate(cfg, readings[::-1])["joules"])
+
+    def test_sensor_files(self):
+        temp = self.root / "temp"
+        temp.write_text("41500")
+        config = self.root / "sensors.json"
+        config.write_text(
+            json.dumps(
+                dict(scope="cpu", temperature_mc=str(temp), energy_uj=str(self.root / "missing"))
+            )
+        )
+        self.invoke(
+            "run", "--rules", "--workload", "industrial", "--telemetry", config, "--out", self.rules
+        )
+        summary = json.loads((self.rules / "summary.json").read_bytes())
+        self.assertIsNone(summary["joules_per_success"])
+        self.assertEqual(summary["energy"]["peak_c"], 41.5)
+        self.assertNotIn(str(self.root), json.dumps(summary))

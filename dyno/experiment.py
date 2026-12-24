@@ -361,6 +361,11 @@ def run(args):
     workloads = validate(spec)
     out = Path(args.out or "runs/" + spec["name"])
     jobs = prepare(spec, workloads, args.profiles, out, args.dry_run)
+    if getattr(args, "telemetry", None):
+        for group in jobs.values():
+            for opts, _, _ in group.values():
+                opts["telemetry"] = args.telemetry
+        runner.Sensors(args.telemetry)
     if args.dry_run:
         for name, group in jobs.items():
             for label, (opts, _, _) in group.items():

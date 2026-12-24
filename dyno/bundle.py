@@ -39,7 +39,7 @@ def build(args):
     files["study.json"] = json.dumps(spec, allow_nan=False).encode()
     # Include only runtime modules and published fixtures, never profiles or adjacent files.
     root = config.ROOT
-    modules = "__init__ __main__ bundle cli config dashboard experiment grading history hybrid ifeval industrial lab protocol report results runner simulate technician backends/__init__ backends/scripted backends/transport telemetry/__init__ telemetry/memory".split()
+    modules = "__init__ __main__ bundle cli config dashboard experiment grading history hybrid ifeval industrial lab protocol report results runner simulate technician backends/__init__ backends/scripted backends/transport telemetry/__init__ telemetry/memory telemetry/linux".split()
     assets = [
         "suites/" + name + ".json"
         for name in (
@@ -61,6 +61,7 @@ def build(args):
 
 def launch(folder):
     p = argparse.ArgumentParser()
+    p.add_argument("--telemetry", help="local Linux sensor configuration JSON")
     p.add_argument("--profiles", default="profiles")
     p.add_argument("--dry-run", action="store_true")
     p.add_argument("--out", required=True, help="fresh experiment directory, also creates DIR.zip")

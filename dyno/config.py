@@ -228,7 +228,10 @@ def configure(cli, config):
 
 
 def settings(opts):
-    return {k: opts[k] for k in ("max_tokens", "temperature", "seed") if opts[k] is not None}
+    values = {k: opts[k] for k in ("max_tokens", "temperature", "seed") if opts[k] is not None}
+    if opts.get("disable_thinking"):
+        values["chat_template_kwargs"] = {"enable_thinking": False}
+    return values
 
 
 def validate_metadata(metadata):

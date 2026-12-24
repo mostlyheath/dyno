@@ -61,6 +61,7 @@ def arguments(argv):
         portable.add_argument("--out", required=True)
     matrix = sub.add_parser("experiment", help="run and rank a JSON or YAML experiment matrix")
     matrix.add_argument("file")
+    matrix.add_argument("--telemetry", help="local Linux sensor configuration JSON")
     matrix.add_argument("--out", help="fresh directory (default runs/NAME)")
     matrix.add_argument("--profiles", default="profiles", help="trusted deployment profiles")
     matrix.add_argument("--dry-run", action="store_true", help="check the matrix offline")
@@ -117,6 +118,11 @@ def arguments(argv):
             p.add_argument(
                 "--prompt-size", choices=("short", "long"), help="stream workload length"
             )
+            p.add_argument(
+                "--disable-thinking",
+                action="store_true",
+                help="ask a compatible chat template to disable thinking",
+            )
             p.add_argument("--concurrency", type=int, help="parallel streams (1–32)")
             p.add_argument("--cache-policy", help="operator-declared server cache settings")
             p.add_argument(
@@ -126,6 +132,7 @@ def arguments(argv):
                 "--expected-prompt-tokens", type=int, help="require this reported prompt count"
             )
         if command in ("run", "bench"):
+            p.add_argument("--telemetry", help="local Linux sensor configuration JSON")
             p.add_argument("--experiment-id", help="group related results under this label")
             p.add_argument("--out", required=True, help="fresh private run directory")
             for key in ("repeat", "pid", "warmups"):

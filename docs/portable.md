@@ -21,7 +21,7 @@ python3 -S study.pyz --out field
 
 The experiment writes a normal directory and a separate `field.zip` with only run evidence and checksums. Keep the original directory for its experiment summary and any diagnostics. A missed threshold can still produce a valid return archive.
 
-For a live trial, bundle the [IQ9 study](edge-evaluation.md) instead. Keep the trusted profiles on the device and supply `--profiles DIR` on both invocations. Supply any API keys via local environment variables. Verify the actual server and compute placement independently. The machine running the study needs access to that endpoint.
+For a live trial, bundle the [IQ9 study](edge-evaluation.md) instead. Keep the trusted profiles on the device and supply `--profiles DIR` on both invocations. Supply any API keys via local environment variables. Add `--telemetry FILE` on the device for [local sensor readings](methodology.md#linux-sensors). Verify the actual server and compute placement independently. The machine running the study needs access to that endpoint.
 
 ## Inspect the returned data
 

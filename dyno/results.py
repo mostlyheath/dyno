@@ -197,6 +197,8 @@ def configuration(m):
     # Preserve fingerprints for runs without deployment declarations.
     if m.get("environment", "unknown") != "unknown" or m.get("deployment_target"):
         config.update(deployment_scope(m))
+    if "telemetry" in m:
+        config["telemetry"] = m["telemetry"]
     config["contracts"] = {
         k: v for k, v in m["provenance"].items() if k not in ("commit", "software_hash")
     }
@@ -303,9 +305,16 @@ def compare(left, right):
         writes = (
             sum(r.get("unauthorized_writes", 0) for r in rows) if m["workload"] == "agent" else "—"
         )
+        energy = "—"
+        report = Path(left if role == "Reference" else right) / "summary.json"
+        if "telemetry" in m and report.exists():
+            saved = strict_json(report.read_bytes())
+            reading = saved.get("joules_per_success")
+            if saved["run_id"] == m["run_id"] and m["complete"] and reading is not None:
+                energy = f"{reading:.5g}"
         lines.append(
             f"| {role} ({m['kind']}, {m['workload']}, `{m['run_id']}`) | {score} | "
-            f"{len(attempts)} | {writes} | {speed} | — |"
+            f"{len(attempts)} | {writes} | {speed} | {energy} |"
         )
     lines.extend(["", "A dash means unavailable or inapplicable."])
     for role, manifest, rows in (("Reference", a, ra), ("Candidate", b, rb)):

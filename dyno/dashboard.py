@@ -15,8 +15,7 @@ def enrich(m, summary, rows):
         cohort=fingerprint(
             [
                 contract,
-                m["inference"].get("concurrency", 1) if bench else None,
-                m["inference"].get("cache_policy") if bench else None,
+                m["inference"] if bench else None,
             ]
         )[:12],
         memory_mb=(
@@ -25,6 +24,8 @@ def enrich(m, summary, rows):
             else None
         ),
         joules=summary.get("joules_per_success"),
+        scope=history.cell(summary.get("energy", {}).get("scope")),
+        peak_c=summary.get("energy", {}).get("peak_c"),
         streams_per_s=summary.get("streams_per_s"),
         calls=summary.get("model_requests"),
         start_state=m["evaluation"].get("start_state"),
