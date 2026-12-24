@@ -1,6 +1,6 @@
 # Dyno documentation site
 
-[Production](https://dyno.mostlyheath.com/) runs on the Cloudflare Worker `dyno-docs`. The site is generated from this working tree. Publication is manual. A Git push alone does not update the site.
+[Production](https://dyno.mostlyheath.com/) runs on the Cloudflare Worker `dyno-docs`. The site is generated from this working tree. The Dyno documentation workflow builds and checks pull requests. Pushes to main and manual workflow runs on main publish after verification when the repository secrets `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` are configured. If either is missing the action prints a warning and skips deployment. Use the manual path below while credentials are unavailable.
 
 ## Preview
 
