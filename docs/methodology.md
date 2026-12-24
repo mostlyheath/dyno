@@ -79,3 +79,16 @@ Monotonic client time covers dispatch through final answer or termination. Neare
 `bench` asks for the integers 1 through 500 in order. It defaults to one warm-up and ten measured, sequential streams capped at 128 output tokens. It records time to first visible text, last visible text and completion. First visible text is a proxy for time to first token. The estimate for decode tokens per second is `(completion_tokens - 1) / (last_visible_s - first_visible_s)`. It requires reported counts, multiple visible chunks, a positive interval and no indication of incompatible or hidden output. Chunks are never counted as tokens.
 
 `--pid` samples the RSS of one local process every 250 ms on Linux or macOS. It may miss brief peaks, worker processes and accelerator allocations. A missing sensor stays unknown. Energy per successful task is unmeasured. Client latency includes network, queuing and serving overhead. To isolate hardware effects, match artifact, precision, workload, cache state, concurrency, client placement, clocks and cooling. Measure engine time and energy on the device.
+
+## Loaded and first-request benchmarks
+
+Run one command per configuration. Test a supported Chat Completions endpoint with spare capacity. The long prompt prepends 256 synthetic station records. The tokenizer and chat template determine the actual length. Compare the reported prompt count to a separately known value with `--expected-prompt-tokens N`. Missing or mismatched counts on successful streams cause exit 1. This check cannot prove that the server retained every input token.
+
+```sh
+dyno bench --profile edge-unit --prompt-size short --warmups 1 --repeat 20 --out runs/serial
+dyno bench --profile edge-unit --prompt-size long --concurrency 4 --repeat 40 --cache-policy unknown --out runs/loaded
+```
+
+Concurrency is a ceiling of 1 to 32 in-flight streams. Each worker starts another request as capacity frees up. `streams_per_s` counts successful streams divided by measured batch wall time including failures and ledger overhead. Per-request times exclude the wait for a client thread. Inspect `decode_unavailable` in the trial ledger when throughput cannot be estimated for a stream.
+
+For one initial request after an operator-controlled restart, use `dyno bench --profile edge-unit --cold --out runs/first`. This disables warm-up and issues one request. It measures the first response after the server becomes reachable. Process launch time is outside that interval. Cache policy and cold state are declarations. Dyno never restarts the service or clears its caches.

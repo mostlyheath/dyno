@@ -290,16 +290,21 @@ def read_stream(response, start, observe=None):
     if first is None or type(finish) is not str:
         raise ServiceError("incomplete_stream")
     tokens = counts["completion_tokens"]
+    reason = None
     speed = None
-    if (
-        not incompatible
-        and finish in ("length", "stop")
-        and not counts["reasoning_tokens"]
-        and tokens
-        and tokens > 1
-        and chunks > 1
-        and last > first
-    ):
+    if incompatible or counts["reasoning_tokens"]:
+        reason = "hidden_or_nontext_output"
+    elif finish not in ("length", "stop"):
+        reason = "unsupported_finish"
+    elif tokens is None:
+        reason = "missing_usage"
+    elif tokens <= 1:
+        reason = "too_few_tokens"
+    elif chunks <= 1:
+        reason = "single_chunk"
+    elif last <= first:
+        reason = "no_time_interval"
+    else:
         speed = (tokens - 1) / (last - first)
     return dict(
         first_visible_s=first,
@@ -309,6 +314,7 @@ def read_stream(response, start, observe=None):
         finish_reason=finish if finish in ("length", "stop") else "other",
         visible_chunks=chunks,
         decode_tokens_s=speed,
+        decode_unavailable=reason,
     )
 
 

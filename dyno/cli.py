@@ -17,7 +17,7 @@ HELP = {
     "plan": "match deployment profiles offline without contacting a server",
     "doctor": "probe one Chat Completions tool protocol with a disposable read",
     "run": "evaluate requests with a live endpoint or local rules",
-    "bench": "measure one stream at a time, separately from agent scores",
+    "bench": "measure serial or concurrent text streams",
     "config": "local deployment JSON, overridden by explicit flags",
     "url": "approved API root including /v1",
     "model": "model name for profile selection, otherwise served model ID",
@@ -92,6 +92,18 @@ def arguments(argv):
                 "--" + key.replace("_", "-"),
                 help=HELP[key],
                 type=float if key in ("timeout", "temperature") else int,
+            )
+        if command == "bench":
+            p.add_argument(
+                "--prompt-size", choices=("short", "long"), help="stream workload length"
+            )
+            p.add_argument("--concurrency", type=int, help="parallel streams (1–32)")
+            p.add_argument("--cache-policy", help="operator-declared server cache settings")
+            p.add_argument(
+                "--cold", action="store_true", help="one first request after manual restart"
+            )
+            p.add_argument(
+                "--expected-prompt-tokens", type=int, help="require this reported prompt count"
             )
         if command in ("run", "bench"):
             p.add_argument("--experiment-id", help="group related results under this label")
@@ -273,7 +285,12 @@ def dispatch(args):
         else:
             print(json.dumps(result.get("coverage", result), indent=2))
         coverage = result.get("coverage", {})
-        if result.get("errors") or coverage.get("infra_error") or coverage.get("unsupported"):
+        if (
+            result.get("token_check_errors")
+            or result.get("errors")
+            or coverage.get("infra_error")
+            or coverage.get("unsupported")
+        ):
             return 1
     return 0
 

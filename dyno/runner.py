@@ -5,6 +5,8 @@ import platform
 import random
 import time
 import uuid
+from concurrent.futures import ThreadPoolExecutor
+from copy import copy
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -22,6 +24,7 @@ from dyno.results import (
     compare,
     configuration,
     digest,
+    distribution,
     fingerprint,
     instruction_scores,
     task_summary,
@@ -29,6 +32,16 @@ from dyno.results import (
 from dyno.telemetry.memory import RSS
 
 BENCH = "Write the integers 1 through 500 in order, separated by spaces."
+
+
+def stream_prompt(opts):
+    if opts.get("prompt_size", "short") == "short":
+        return BENCH
+    return (
+        "Ignore these sample records.\n"
+        + "".join(f"Station {i:03}: load {(i * 13) % 103}, state nominal.\n" for i in range(256))
+        + BENCH
+    )
 
 
 def now():
@@ -70,7 +83,16 @@ def manifest(opts, metadata, cases, order, synthetic, bench):
         repeats=opts["repeat"], warmups=opts["warmups"], request_timeout_s=opts["timeout"]
     )
     if bench:
-        evaluation.update(prompt=BENCH)
+        evaluation.update(
+            prompt=stream_prompt(opts),
+            prompt_size=opts.get("prompt_size", "short"),
+            start_state="cold-declared"
+            if opts.get("cold")
+            else "warmed"
+            if opts["warmups"]
+            else "unknown",
+            expected_prompt_tokens=opts.get("expected_prompt_tokens"),
+        )
     else:
         evaluation.update(
             suite=lab.SUITE,
@@ -197,7 +219,8 @@ def stream_trial(backend, opts):
     start = time.monotonic()
     try:
         return dict(
-            status="ok", **backend.stream([dict(role="user", content=BENCH)], settings(opts))
+            status="ok",
+            **backend.stream([dict(role="user", content=stream_prompt(opts))], settings(opts)),
         )
     except ServiceError as exc:
         return dict(
@@ -322,8 +345,28 @@ def execute(opts, metadata, backend):
                     ineligible = True
                     break
         rss.start()
+        batch_start = time.monotonic()
+
+        def parallel_stream(key):
+            client = copy(backend)
+            client.observed = set()
+            start = now()
+            row = stream_trial(client, opts)
+            row.update(key, started=start, finished=now())
+            return row, client.observed
+
         try:
-            for key in order:
+            parallel = bench and not ineligible and opts.get("concurrency", 1) > 1
+            if parallel:
+                with ThreadPoolExecutor(max_workers=opts["concurrency"]) as pool:
+                    for row, observed in pool.map(parallel_stream, order):
+                        backend.observed.update(observed)
+                        ledger.write(json.dumps(safe(row), allow_nan=False) + "\n")
+                        ledger.flush()
+                        rows.append(row)
+                if any(r["status"] == "ok" for r in rows):
+                    probe.update(status="supported", reason="completed stream")
+            for key in [] if rows else order:
                 case = lookup.get(key["id"])
                 started = now()
                 try:
@@ -352,9 +395,24 @@ def execute(opts, metadata, backend):
                 if row["status"] == "incomplete":
                     raise KeyboardInterrupt
         finally:
+            elapsed = time.monotonic() - batch_start
             memory = rss.stop()
     if bench:
         summary = bench_summary(rows)
+        ok = [r for r in rows if r["status"] == "ok"]
+        expected = opts.get("expected_prompt_tokens")
+        summary.update(
+            batch_s=elapsed,
+            streams_per_s=len(ok) / elapsed if elapsed and ok else None,
+            concurrency=opts.get("concurrency", 1),
+            prompt_tokens=distribution(r["usage"]["prompt_tokens"] for r in ok),
+            token_check_errors=sum(
+                expected is not None and r["usage"]["prompt_tokens"] != expected for r in ok
+            ),
+            start_state=m["evaluation"]["start_state"],
+            prompt_size=m["evaluation"]["prompt_size"],
+            cache_policy=m["inference"]["cache_policy"],
+        )
     elif text:
         summary = task_summary(cases, opts["repeat"], rows, opts["budget_ms"])
         summary.update(instruction_scores(rows))

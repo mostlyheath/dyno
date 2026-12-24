@@ -14,7 +14,7 @@ Use `dyno` after installation or `python3 -m dyno` from the repository root. Run
 | `dyno doctor --profile ID` | Yes | Probes the selected chat agent tool protocol. For extraction and IFEval, use a smoke run instead. |
 | `dyno run --profile ID --out DIR` | Yes | Evaluates a workload and saves a [run directory](getting-started.md#inspect-the-files). |
 | `dyno run --rules --workload extract --out DIR` | No | Uses local rules. Also supports `classify`. |
-| `dyno bench --profile ID --out DIR` | Yes | Measures serial text streams on a separate prompt. Requires a streaming chat endpoint. |
+| `dyno bench --profile ID --out DIR` | Yes | Measures serial or concurrent text streams on a separate prompt. Requires a streaming chat endpoint. |
 | `dyno experiment FILE` | For model and hybrid strategies | Executes a [JSON or YAML matrix](experiments.md). Defaults to `runs/NAME`. Add `--dry-run` to validate and list jobs offline. |
 
 A profile ID names a trusted JSON file in `profiles/`. Use `--profiles DIR` to change the directory. For `doctor`, `run` and `bench`, you can replace `--profile ID` with `--config FILE` for one standalone deployment. A profile needs `runtime.server`. Keep endpoint overrides and local rules separate from profile selectors. [Review what a config can send](../SECURITY.md#using-dyno-safely).

@@ -196,8 +196,22 @@ def configure(cli, config):
         opts[k] = float(v)
     if opts["mode"] not in ("native", "json") or opts["split"] not in lab.SPLITS:
         raise ValueError("invalid mode or split")
-    if metadata["inference"]["concurrency"] != 1:
-        raise ValueError("only serial execution supported")
+    inf = metadata["inference"]
+    if cli["command"] == "bench":
+        inf["concurrency"] = opts.get("concurrency", inf["concurrency"])
+        if "cache_policy" in opts:
+            inf["cache_policy"] = opts["cache_policy"]
+        if opts.get("expected_prompt_tokens", 1) < 1:
+            raise ValueError("expected prompt count must be positive")
+        if opts.get("cold"):
+            if cli.get("repeat", 1) != 1 or cli.get("warmups", 0) != 0 or inf["concurrency"] != 1:
+                raise ValueError("cold requires one serial request and no warm-up")
+            opts.update(repeat=1, warmups=0)
+    elif inf["concurrency"] != 1:
+        raise ValueError("only serial task execution supported")
+    if type(inf["concurrency"]) is not int or not 1 <= inf["concurrency"] <= 32:
+        raise ValueError("concurrency must be 1–32")
+    opts["concurrency"] = inf["concurrency"]
     if any(
         value not in ("unknown", "supported", "unsupported", "integration_error")
         for value in metadata["capabilities"].values()

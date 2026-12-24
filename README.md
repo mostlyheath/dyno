@@ -125,7 +125,7 @@ Each finalized run gets one row. Filter by `experiment_id` and `profile_id` to f
 ## What you can measure
 
 - **Correctness and reliability** — strict passes, repeated successes, incorrect actions, missed observations and attempted unauthorized writes.
-- **Speed** — client-observed task latency and successful tasks per minute, plus a separate streaming text benchmark.
+- **Speed** — client-observed task latency and successful tasks per minute, plus [serial and concurrent streaming benchmarks](docs/methodology.md#loaded-and-first-request-benchmarks).
 - **Memory** — optional RSS for one local process on Linux or macOS. Unavailable measurements stay unknown.
 
 The bundled tasks are small, public, synthetic examples. They are useful for finding regressions. For deployment decisions, bring representative cases and run the model on the target hardware. Dyno does not infer accelerator placement, engine speed or energy use from client timings.
