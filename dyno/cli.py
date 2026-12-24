@@ -6,7 +6,17 @@ import os
 import sys
 import unittest
 
-from dyno import __version__, dashboard, experiment, history, hybrid, lab, simulate, technician
+from dyno import (
+    __version__,
+    bundle,
+    dashboard,
+    experiment,
+    history,
+    hybrid,
+    lab,
+    simulate,
+    technician,
+)
 from dyno.backends.transport import doctor
 from dyno.config import ROOT, plan, resolve, settings
 from dyno.report import render
@@ -42,6 +52,13 @@ def arguments(argv):
     analysis = sub.add_parser("analyze", help="compare saved strategies on matched tasks offline")
     analysis.add_argument("directories", nargs="+", help="run directories with distinct names")
     analysis.add_argument("--json", action="store_true", help="print machine-readable results")
+    for name, desc in (
+        ("bundle", "build a Python experiment archive"),
+        ("import", "validate a private result archive"),
+    ):
+        portable = sub.add_parser(name, help=desc)
+        portable.add_argument("file")
+        portable.add_argument("--out", required=True)
     matrix = sub.add_parser("experiment", help="run and rank a JSON or YAML experiment matrix")
     matrix.add_argument("file")
     matrix.add_argument("--out", help="fresh directory (default runs/NAME)")
@@ -195,6 +212,10 @@ def print_plan(result):
 
 
 def dispatch(args):
+    if args.command == "bundle":
+        return bundle.build(args)
+    if args.command == "import":
+        return bundle.restore(args)
     if args.command == "analyze":
         return experiment.saved(args)
     if args.command == "experiment":

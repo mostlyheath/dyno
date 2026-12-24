@@ -11,7 +11,7 @@ Dyno measures how a model or application handles a task. For a technician reques
 | Evaluate industrial dispatch decisions | [Industrial IoT suite](industrial.md) |
 | Compare local rules, a decision model and a chat model | [Run a strategy experiment](experiments.md) |
 | Try routing changes without sending new requests | [Simulate policies from saved responses](experiments.md#simulate-routing-offline) |
-| Test a device that my development machine cannot reach | [Run a local edge evaluation and bring the results back](edge-evaluation.md) |
+| Test a device that my development machine cannot reach | [Run a local edge evaluation and bring the results back](edge-evaluation.md) or [carry a Python archive](portable.md) |
 | Write a case with a verifiable answer | [Create a board or technician task](creating-evals.md) |
 | Check formatting and instruction adherence | [Run the IFEval smoke suite or full benchmark](ifeval.md) |
 | Understand a score, percentile or paired test | [Read the methodology](methodology.md) |

@@ -56,6 +56,8 @@ Give these commands a run directory containing `manifest.json` and `trials.jsonl
 | `dyno analyze RUN_A RUN_B` | Compare complete strategies with matching tasks and evaluation settings. Use distinct directory names. `--json` includes all pairwise tests. Experiment thresholds do not carry over. |
 | `dyno replay DIRECT` | Print JSON for the original hybrid policy on one direct extraction run. |
 | `dyno simulate DIRECT_A DIRECT_B` | [Compare routing policies](experiments.md#simulate-routing-offline) on one or more direct extraction runs. Add `--out DIR` for Markdown and JSON. |
+| `dyno bundle FILE --out STUDY.pyz` | Build a [portable experiment](portable.md). |
+| `dyno import FILE.zip --out DIR` | Validate and restore returned runs offline. |
 | `dyno dashboard DIR --out FILE.html` | Explore [matched runs and efficiency](experiments.md#explore-run-history) offline. |
 | `dyno export DIR --out FILE.csv` | Rebuild the [history table](getting-started.md#build-a-csv-history) from complete runs. |
 

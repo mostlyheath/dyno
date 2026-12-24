@@ -28,6 +28,7 @@ const groups = {
   Evaluation: [
     ["experiments", "Experiments", "flask-conical"],
     ["industrial", "Industrial IoT", "factory"],
+    ["portable", "Portable experiments", "package"],
     ["edge-evaluation", "Edge evaluation", "cpu"],
     ["creating-evals", "Custom tasks", "blocks"],
     ["ifeval", "Instruction following", "list-checks"],

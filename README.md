@@ -133,6 +133,8 @@ The bundled tasks are small, public, synthetic examples. They are useful for fin
 
 ## Explore further
 
+- [Portable experiments](docs/portable.md) take the runner and cases to a disconnected device and import the results.
+
 - [Getting started](docs/getting-started.md) covers endpoints, CLI commands, reports and comparisons.
 - [Methodology](docs/methodology.md) defines the scores and the limits of comparisons.
 - [Creating evaluations](docs/creating-evals.md) walks through a custom case.

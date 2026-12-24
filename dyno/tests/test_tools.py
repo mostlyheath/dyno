@@ -1,9 +1,12 @@
 import io
 import json
+import subprocess
+import sys
 import tempfile
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
+from zipfile import ZipFile
 
 from dyno.cli import main
 
@@ -34,3 +37,21 @@ class ToolTest(unittest.TestCase):
         self.assertIn('"unsafe": 0', page)
         self.assertNotIn("RUN_DATA", page)
         self.invoke("dashboard", self.root, "--out", out, code=2)
+
+    def test_bundle_roundtrip(self):
+        spec = self.root / "study.json"
+        spec.write_text(
+            json.dumps(dict(name="travel", strategies=["rules"], workload="industrial"))
+        )
+        bundle = self.root / "dyno.pyz"
+        self.invoke("bundle", spec, "--out", bundle)
+        cmd = [sys.executable, "-S", str(bundle), "--out", "field"]
+        for opts in (["--dry-run"], []):
+            subprocess.run(cmd + opts, cwd=self.root, capture_output=True, check=True)
+        z = self.root / "field.zip"
+        self.invoke("import", z, "--out", self.root / "restored")
+        self.invoke("import", z, "--out", self.root / "restored", code=2)
+        with ZipFile(z, "a") as data:
+            data.writestr("../bad", "x")
+        self.invoke("import", z, "--out", self.root / "invalid", code=2)
+        self.assertFalse((self.root / "invalid").exists())
