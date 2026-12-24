@@ -81,6 +81,8 @@ runs/industrial-iot/
     └── hybrid-d1-omni-2b/
 ```
 
+For industrial studies, [audit the router](industrial.md#audit-the-router) before interpreting the ranking. The audit separates the cases covered by local rules and estimates routing gains using fixed model answers. Repeated industrial wording suppresses case-level intervals and p-values.
+
 Reanalyze individual run directories with distinct names offline. Add `--json` for structured output.
 
 ```sh

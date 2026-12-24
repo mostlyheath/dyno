@@ -35,6 +35,21 @@ from dyno.telemetry.memory import RSS
 BENCH = "Write the integers 1 through 500 in order, separated by spaces."
 
 
+PLANT_WARMUP = dict(
+    id="warmup",
+    group="warmup",
+    prompt="Report the motor speed of ZX-000 in RPM.",
+    expected=dict(action="speed", target="ZX-000"),
+)
+
+
+def industrial_cases(opts):
+    cases = industrial.load(opts["cases"], opts["split"])
+    if opts["warmups"] and any(c["prompt"] == PLANT_WARMUP["prompt"] for c in cases):
+        raise ValueError("industrial warm-up overlaps a scored prompt, use zero warmups")
+    return cases
+
+
 def stream_prompt(opts):
     if opts.get("prompt_size", "short") == "short":
         return BENCH
@@ -148,6 +163,8 @@ def manifest(opts, metadata, cases, order, synthetic, bench):
             prov["policy_hash"] = fingerprint(protocol.conversation(technician.AGENT_POLICY, mode))
     if workload == "industrial":
         evaluation.update(suite=industrial.SUITE, grader=industrial.SUITE)
+        if opts["warmups"]:
+            evaluation["warmup_prompt_hash"] = fingerprint(PLANT_WARMUP["prompt"])
         policy = (
             industrial.CHAT if runtime["interface"] == "chat-completions" else industrial.QUESTIONS
         )
@@ -240,7 +257,7 @@ def execute(opts, metadata, backend):
     bench = opts["command"] == "bench"
     text = workload == "ifeval"
     if workload == "industrial":
-        cases = industrial.load(opts["cases"], opts["split"])
+        cases = industrial_cases(opts)
     elif text:
         cases, score = ifeval.load(opts["split"])
     elif bench:
@@ -313,13 +330,11 @@ def execute(opts, metadata, backend):
         ineligible = m["declared"][mode] == "unsupported" or probe["status"] == "unsupported"
         if not ineligible:
             for _ in range(opts["warmups"]):
-                if opts.get("hybrid"):
+                if workload == "industrial":
+                    result = industrial.trial(backend, PLANT_WARMUP, settings(opts), False)
+                elif opts.get("hybrid"):
                     # Warm the service even if the first measured case would stay local.
-                    result = (
-                        industrial.trial(backend, cases[0], settings(opts), False)
-                        if workload == "industrial"
-                        else technician.trial(backend, cases[0], workload, settings(opts))
-                    )
+                    result = technician.trial(backend, cases[0], workload, settings(opts))
                     result["consulted"] = True
                 else:
                     result = run_one(None if bench else cases[0])

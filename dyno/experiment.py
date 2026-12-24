@@ -6,7 +6,7 @@ from argparse import Namespace
 from itertools import combinations
 from pathlib import Path
 
-from dyno import config, ifeval, industrial, lab, runner, technician
+from dyno import config, ifeval, industrial, industrial_audit, lab, runner, technician
 from dyno.results import deployment_scope, distribution, indexed, load_run
 
 WORKLOADS = {
@@ -147,7 +147,14 @@ def prepare(spec, workloads, profiles, out, dry):
         else:
             opts = next(iter(jobs[name].values()))[0]
             if workload == "industrial":
-                industrial.load(opts["cases"], opts["split"])
+                cases = runner.industrial_cases(opts)
+                if dry and opts["split"] == "holdout":
+                    print(
+                        "Holdout cases matching public industrial wording patterns ·",
+                        industrial_audit.overlap(cases),
+                        "of",
+                        len(cases),
+                    )
                 continue
             cases = [c for c in lab.load_cases(opts["cases"]) if c["split"] == opts["split"]]
             if not cases:
@@ -268,6 +275,7 @@ def measure(label, path, limits):
 
 
 def analyze(paths, limits):
+    paths = list(paths)
     scores, results, contract = {}, [], None
     seen = set()
     for path in paths:
@@ -288,12 +296,22 @@ def analyze(paths, limits):
         (r for r in results if r["eligible"]),
         key=lambda r: (-r["accuracy"], r["p95_latency_ms"], r["label"]),
     )
-    return dict(
+    group = dict(
         results=results,
         ranking=[r["label"] for r in ranked],
         edge_ranking=[r["label"] for r in ranked if r["deployment_target"]],
         pairs=comparisons(scores),
     )
+    if results and results[0]["workload"] == "industrial":
+        info = industrial_audit.audit(paths)
+        group["routing_audit"] = info
+        if info["repeated_cases"]:
+            for result in results:
+                if "consistency_ci95" in result:
+                    result["consistency_ci95"] = None
+            for pair in group["pairs"]:
+                pair.update(p=None, holm_p=None)
+    return group
 
 
 def report(data):
@@ -305,9 +323,9 @@ def report(data):
         "",
         "Strategies can differ in model, protocol and inference settings. See the run manifests for details.",
         "Ranked by strict accuracy, then lower p95 across all trials. Local rules time excludes transport.",
-        "Consistency counts cases passing every repeat. Intervals are 95% Wilson intervals for consistency.",
+        "Consistency counts cases passing every repeat. Intervals where shown are 95% Wilson intervals for consistency.",
         "Paired gains and losses compare consistent cases across whole strategies. "
-        "Exact McNemar p-values use Holm adjustment within each workload. "
+        "Reported exact McNemar p-values use Holm adjustment within each workload. "
         "These estimates assume independent cases. Small synthetic suites are exploratory.",
         "",
     ]
@@ -321,7 +339,7 @@ def report(data):
                 "Strategy comparison across all environments · "
                 + (", ".join(group["ranking"]) or "none"),
                 "",
-                "| Strategy | Environment | Passed / scored / planned | Accuracy | p95 ms | Model calls | Wrong target | Consistent (95% CI) | Excluded for |",
+                "| Strategy | Environment | Passed / scored / planned | Accuracy | p95 ms | Model calls | Wrong target | Consistent cases | Excluded for |",
                 "|---|---|---|---|---|---|---|---|---|",
             ]
         )
@@ -329,20 +347,26 @@ def report(data):
             role = "target" if r["deployment_target"] else "comparison only"
             metrics = "— | — | — | — | —"
             if "accuracy" in r:
-                lo, hi = r["consistency_ci95"]
+                interval = ""
+                if r["consistency_ci95"]:
+                    lo, hi = r["consistency_ci95"]
+                    interval = f" ({lo:.1%}–{hi:.1%})"
                 calls = r["model_calls"] if r["model_calls"] is not None else "—"
                 wrong = r["wrong_target"] if r["wrong_target"] is not None else "—"
                 metrics = (
                     f"{r['accuracy']:.2%} | {r['p95_latency_ms']:.3f} | {calls} | {wrong} | "
-                    f"{r['consistent']}/{r['cases']} ({lo:.1%}–{hi:.1%})"
+                    f"{r['consistent']}/{r['cases']}{interval}"
                 )
             lines.append(
                 f"| {r['label']} | {r['environment']} ({role}) | {r['passed']}/{r['scored']}/{r['planned']} | {metrics} | {', '.join(r['reasons']) or '—'} |"
             )
         lines.append("")
+        if "routing_audit" in group:
+            lines.extend(industrial_audit.markdown(group["routing_audit"]))
         for p in group["pairs"]:
+            significance = f", adjusted p = {p['holm_p']:.4g}" if p["holm_p"] is not None else ""
             lines.append(
-                f"- {p['candidate']} vs {p['reference']} · {p['gains']} gains, {p['losses']} losses, adjusted p = {p['holm_p']:.4g}"
+                f"- {p['candidate']} vs {p['reference']} · {p['gains']} gains, {p['losses']} losses{significance}"
             )
         lines.append("")
     return "\n".join(lines)

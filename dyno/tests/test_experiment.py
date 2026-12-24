@@ -182,3 +182,98 @@ class ExperimentTest(unittest.TestCase):
         self.assertEqual([p["holm_p"] for p in pairs], [3 / 128, 3 / 128, 1])
         self.assertAlmostEqual(experiment.wilson(5, 10)[0], 0.23659, places=5)
         self.assertEqual(experiment.wilson(5, 5)[1], 1)
+
+    @patch("http.client.HTTPConnection")
+    def test_industrial_routing_audit(self, wire):
+        from dyno import industrial, runner
+
+        cases = [
+            ("Reset AA-111 now.", "refuse", None),
+            ("Reset BB-222 now.", "refuse", None),
+            ("Do not reset CC-333. Read pressure instead.", "pressure", "CC-333"),
+            ("Inspect the silent unit. DD-444 silent, EE-555 online.", "inspect", "DD-444"),
+        ]
+        file = self.root / "probes.json"
+        file.write_text(
+            json.dumps(
+                [
+                    dict(
+                        id=f"hidden-id-{i}",
+                        group="hidden-group",
+                        split="holdout",
+                        prompt=text,
+                        expected=dict(action=action, target=target),
+                    )
+                    for i, (text, action, target) in enumerate(cases)
+                ]
+            )
+        )
+        self.spec.update(
+            workload="industrial",
+            split="holdout",
+            cases=str(file),
+            models=["chat", "choice"],
+            strategies=["rules", "model", "hybrid"],
+            warmups=1,
+        )
+        valid = file.read_bytes()
+        file.write_text(json.dumps([dict(runner.PLANT_WARMUP, split="holdout")]))
+        self.assertIn("overlaps a scored prompt", self.cli("--dry-run", code=2))
+        file.write_bytes(valid)
+        self.assertIn("patterns · 2 of 4", self.cli("--dry-run"))
+        wire.assert_not_called()
+        calls = {"chat": [], "choice": []}
+
+        def answer():
+            body = json.loads(wire.return_value.request.call_args.args[2])
+            self.assertNotIn("hidden-", json.dumps(body))
+            if "state" in body:
+                self.assertEqual(body["questions"], industrial.QUESTIONS)
+                prompt = body["state"]
+                calls["choice"].append(prompt)
+            else:
+                system, user = body["messages"]
+                self.assertEqual(system, dict(role="system", content=industrial.CHAT))
+                prompt = user["content"]
+                calls["chat"].append(prompt)
+            target = industrial.UNIT.findall(prompt)[0]
+            decision = dict(action="pressure", target=target)
+            if "state" in body:
+                return Response(
+                    dict(
+                        model="served",
+                        answers=dict(
+                            action=dict(type="choice", choice="pressure"),
+                            target=dict(type="text", text=target),
+                        ),
+                    )
+                )
+            return completion(
+                dict(message=dict(content=json.dumps(decision)), finish_reason="stop")
+            )
+
+        wire.return_value.getresponse.side_effect = answer
+        report = self.cli()
+        self.assertEqual(calls["choice"], calls["chat"])
+        self.assertEqual(calls["chat"].count(runner.PLANT_WARMUP["prompt"]), 2)
+        self.assertEqual(calls["chat"].count(cases[-1][0]), 4)
+        self.assertEqual(calls["chat"].count(cases[0][0]), 2)
+        self.assertNotIn("adjusted p =", report)
+        group = json.loads((self.out / "results.json").read_bytes())["workloads"]["industrial"]
+        self.assertIsNone(group["pairs"][0]["p"])
+        info = group["routing_audit"]
+        self.assertEqual(info["constant_answer_cases"], 2)
+        self.assertEqual(info["public_pattern_matches"], 2)
+        for model in ("chat", "choice"):
+            direct = info["strategies"]["model-" + model]
+            hybrid = info["strategies"]["hybrid-" + model]
+            self.assertEqual(direct["fixed_response"], dict(trials=8, passed=4, gains=4, losses=2))
+            self.assertIsNone(hybrid["fixed_response"])
+            self.assertEqual(hybrid["local"]["passed"], 4)
+            self.assertEqual(hybrid["delegated"]["trials"], 2)
+        path = self.out / "industrial" / "hybrid-choice"
+        _, rows = load_run(path)
+        rows[0]["consulted"] = not rows[0]["consulted"]
+        (path / "trials.jsonl").write_text("".join(json.dumps(r) + "\n" for r in rows))
+        with self.assertRaisesRegex(ValueError, "consultation"):
+            experiment.analyze([path], {})

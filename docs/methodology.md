@@ -8,6 +8,8 @@ A trial is one case and one repeat. Every trial starts with a fresh conversation
 
 The board suite has 6 smoke, 24 main and 6 holdout cases. The technician suite has 6 smoke and 18 main cases, plus a separate file with 16 challenge cases. These public examples include their expected answers. The evaluation keeps those fields out of inference requests, but anyone can study the data. Do not use results on these examples alone to claim generalization. Freeze your policy and collect fresh, representative requests before making a deployment decision.
 
+The [industrial suite](industrial.md#audit-the-router) uses one shared router for all hybrid strategies. Current industrial warm-ups send a separate, unscored prompt. A hash in the evaluation settings separates them from earlier runs that reused the first scored case. With warm-ups disabled, no extra prompt is sent. Matching trial order does not control for the order in which models were run, cache state or stochastic responses.
+
 ## Deployment evidence
 
 The profile ID names the intended deployment. The optional experiment ID groups related executions. Neither ID participates in the fingerprint or relaxes the comparison rules. A matching model label alone cannot establish identical weights. Check the digest, precision, tokenizer and prompt template before attributing a difference to the server.
@@ -66,7 +68,9 @@ Strict pairing uses case ID and repeat. Dyno checks for the full planned set, ma
 
 The [strategy report](experiments.md#read-the-results) separates trial accuracy from case consistency. Suppose a case passes two of three repeats under strategy A and all three under B. B gains one consistent case. If A had failed all three, B would still gain one consistent case, while a strict trial comparison would count three gains.
 
-For fully scored runs, the 95% Wilson interval applies to the proportion of consistent cases. The two-sided exact McNemar test uses only cases where the strategies disagree on consistency. With five gains and two losses, seven cases inform that test. The unadjusted p-value is about 0.45. With no disagreements, Dyno reports 1. A large p-value does not establish equivalence.
+When the industrial audit finds repeated wording patterns, Dyno reports descriptive paired counts and returns null for the case-level intervals and p-values. Masking IDs and digits can merge distinct problems or miss paraphrases. A unique pattern does not establish statistical independence.
+
+For other fully scored runs, the 95% Wilson interval applies to the proportion of consistent cases. The two-sided exact McNemar test uses only cases where the strategies disagree on consistency. With five gains and two losses, seven cases inform that test. The unadjusted p-value is about 0.45. With no disagreements, Dyno reports 1. A large p-value does not establish equivalence.
 
 Dyno applies Holm correction across all fully scored pairs within a workload, including pairs that miss a deployment threshold. A simulation adjusts across all its policy pairs, even though the Markdown summary shows only changes from rules. The JSON includes raw `p` and adjusted `holm_p`. Changing the set of strategies can therefore change the adjusted values.
 

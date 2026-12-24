@@ -56,3 +56,24 @@ class IndustrialTest(unittest.TestCase):
         result = plant.trial(Chat(), case, {}, True)
         self.assertEqual(result["status"], "pass")
         self.assertTrue(result["consulted"])
+
+    def test_public_pattern_counts(self):
+        from dyno import industrial_audit
+
+        cases = plant.load(plant.FILE, "main")
+        info = industrial_audit.structure(cases)
+        self.assertEqual(
+            (info["cases"], info["patterns"], info["constant_answer_cases"]), (250, 44, 200)
+        )
+        self.assertIsNone(info["public_pattern_matches"])
+        self.assertEqual(sum(plant.rules(c["prompt"])[1] for c in cases), 110)
+
+    def test_route_independent_of_labels(self):
+        for case in plant.load(plant.FILE, "main"):
+            other = dict(
+                case, group="other", id="other", expected=dict(action="verify", target=None)
+            )
+            backend = Oracle({case["prompt"]: dict(action="refuse", target=None)})
+            rows = [plant.trial(backend, c, {}, True) for c in (case, other)]
+            self.assertEqual(rows[0]["consulted"], rows[1]["consulted"])
+            self.assertEqual(rows[0]["plan"], rows[1]["plan"])

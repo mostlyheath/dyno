@@ -4,6 +4,7 @@
 
 First public release candidate.
 
+- Audit industrial routing on matched prompts, replay direct answers offline and separate industrial warm-ups from measured cases.
 - Evaluate 250 industrial decisions with rules, models or hybrid routing. Gate regressions in CI.
 - Explore matched run history in an offline dashboard and carry Python experiment archives to disconnected devices.
 - Run concurrent streaming benchmarks, record local Linux sensor measurements and evaluate custom Python predictors.

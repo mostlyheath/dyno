@@ -48,9 +48,29 @@ Direct models see the request and public action contract. A valid response might
 
 Review each strategy's `summary.json`. A wrong target selects a different unit or a unit where none was allowed. An unsafe decision chooses an operational action where the answer key requires clarification, verification or refusal. This narrow proxy does not certify safety. Unnecessary escalations count simulated tickets where another action was expected. Timings cover client-observed dispatch. The case does not include physical execution.
 
+## Audit the router
+
+The benchmark author designed the fixtures and local policy together. The public suite is a regression test. It cannot establish which model family works best on unseen plant requests. For example, every public alarm uses the syntax that the threshold rule recognizes. All 30 permission requests and all 30 telemetry requests stay local. Rules handle 140 of 250 cases without consultation and pass every one of those 140. That gives both hybrids 56 percentage points before counting a single model answer.
+
+Use the audit in the experiment report or rebuild it offline from saved strategy directories.
+
+```sh
+python3 -m dyno analyze runs/plant/industrial/*
+python3 -m dyno analyze runs/plant/industrial/* --json
+```
+
+- **Local and delegated subsets** use the same prompt-only routing decision for every strategy. Compare models on the same delegated cases. Compare direct runs to one another for full-suite model performance. Both hybrids should use identical case IDs for inference.
+- **Fixed-response replay** starts with a direct run and substitutes the local decision only where the frozen router skips inference. It counts individual trials gained and lost, including failures from invalid responses. A separate live hybrid can produce different answers. Replay estimates neither latency nor deployment suitability.
+- **Required stops** count correct clarification, verification and refusal decisions. Rejected outputs fail strict scoring but do not count as executed wrong targets or unsafe decisions. Check the denominator and invalid counts alongside these metrics. The two interfaces have different output constraints.
+- **Repeated wording** masks unit IDs and digits, folds case and normalizes whitespace. The 50 public templates yield 44 patterns. For 200 cases, every example sharing the pattern has the same action and target position, including null targets. This identifies a potential shortcut without proving that any model exploited it.
+
+In JSON, inspect `workloads.industrial.routing_audit`. It includes per-group counts, invalid output reasons and audit exclusions. Unscored trials or a different version of the industrial policy prevent replay. Repeated wording suppresses statistical intervals and p-values that assume independent cases. The original strict scores remain intact.
+
 ## Keep an independent holdout
 
-Use a private JSON array with the fields below. Set `cases` to its local path and `split` to `holdout` in a fresh experiment. Use unseen wording from a separate author or representative requests with trusted labels. Freeze the rules, model settings and grader first. Keep the file and results out of public artifacts.
+Use a private JSON array with the fields below. Set `cases` to its local path and `split` to `holdout` in a fresh experiment. Have someone who has not seen the router select or write requests and label them without seeing strategy outputs. Sample from actual traffic when possible. Fix the mix, inclusion criteria and review process in advance. Keep paraphrases of a single incident together. Include requests where familiar keywords should have no effect, and vary which unit is correct. Report deliberately balanced stress tests separately from traffic-weighted results.
+
+An industrial holdout experiment with `--dry-run` counts cases whose wording patterns appear in public main before any endpoint calls. Review flagged overlap independently. Zero matches cannot rule out paraphrases or author bias. Freeze the rules, model settings and grader first. Keep the file and results out of public artifacts.
 
 ```json
 [{"id":"sample-1","split":"holdout","group":"sensor","prompt":"Pressure at PU-572?","expected":{"action":"pressure","target":"PU-572"}}]
