@@ -8,10 +8,10 @@ import uuid
 from datetime import datetime, timezone
 from pathlib import Path
 
-from dyno import __version__, hybrid, ifeval, lab, protocol, technician
+from dyno import __version__, hybrid, ifeval, industrial, lab, protocol, technician
 from dyno.backends.scripted import Scripted
 from dyno.backends.transport import doctor
-from dyno.config import DEFAULTS, METADATA, ROOT, settings
+from dyno.config import DEFAULTS, METADATA, ROOT, SINGLE, settings
 from dyno.config import TECHNICIAN_CASES as TECHNICIAN_CASES
 from dyno.config import resolve as resolve
 from dyno.protocol import ServiceError, trial
@@ -46,7 +46,7 @@ def manifest(opts, metadata, cases, order, synthetic, bench):
     workload = "bench" if bench else opts.get("workload", "agent")
     if workload == "ifeval":
         mode = "text"
-    single = workload in technician.WORKLOADS
+    single = workload in SINGLE
     rules = opts.get("rules", False)
     model = dict(metadata["model"], alias=opts["model"])
     device = dict(metadata["device"], target=opts["target"])
@@ -123,6 +123,18 @@ def manifest(opts, metadata, cases, order, synthetic, bench):
             )
         else:
             prov["policy_hash"] = fingerprint(protocol.conversation(technician.AGENT_POLICY, mode))
+    if workload == "industrial":
+        evaluation.update(suite=industrial.SUITE, grader=industrial.SUITE)
+        policy = (
+            industrial.CHAT if runtime["interface"] == "chat-completions" else industrial.QUESTIONS
+        )
+        code = digest((ROOT / "industrial.py").read_bytes())
+        prov.update(
+            grader_hash=code,
+            protocol_hash=code,
+            policy_hash=fingerprint(policy),
+            tool_schema_hash=None,
+        )
     m = dict(
         schema_version=1,
         run_id=uuid.uuid4().hex,
@@ -166,8 +178,16 @@ def manifest(opts, metadata, cases, order, synthetic, bench):
             m["declared"]["decision"] if runtime["interface"] == "systemone" else "unknown"
         )
     if opts.get("hybrid"):
-        m["routing_policy"] = f"rules with {runtime['interface']} on multiple targets"
-        prov["routing_hash"] = digest((ROOT / "hybrid.py").read_bytes())
+        m["routing_policy"] = (
+            "industrial-v1 selective"
+            if workload == "industrial"
+            else f"rules with {runtime['interface']} on multiple targets"
+        )
+        prov["routing_hash"] = (
+            prov["grader_hash"]
+            if workload == "industrial"
+            else digest((ROOT / "hybrid.py").read_bytes())
+        )
     m["fingerprint"] = fingerprint(configuration(m))
     return m
 
@@ -192,10 +212,12 @@ def execute(opts, metadata, backend):
     synthetic = isinstance(backend, Scripted)
     local = synthetic or isinstance(backend, technician.Rules)
     workload = opts.get("workload", "agent")
-    single = workload in technician.WORKLOADS
+    single = workload in SINGLE
     bench = opts["command"] == "bench"
     text = workload == "ifeval"
-    if text:
+    if workload == "industrial":
+        cases = industrial.load(opts["cases"], opts["split"])
+    elif text:
         cases, score = ifeval.load(opts["split"])
     elif bench:
         cases = []
@@ -239,6 +261,8 @@ def execute(opts, metadata, backend):
             return stream_trial(backend, opts)
         if text:
             return ifeval.trial(backend, case, settings(opts), score)
+        if workload == "industrial":
+            return industrial.trial(backend, case, settings(opts), opts.get("hybrid", False))
         if opts.get("hybrid"):
             return hybrid.trial(backend, case, settings(opts))
         if single:
@@ -263,7 +287,11 @@ def execute(opts, metadata, backend):
             for _ in range(opts["warmups"]):
                 if opts.get("hybrid"):
                     # Warm the service even if the first measured case would stay local.
-                    result = technician.trial(backend, cases[0], workload, settings(opts))
+                    result = (
+                        industrial.trial(backend, cases[0], settings(opts), False)
+                        if workload == "industrial"
+                        else technician.trial(backend, cases[0], workload, settings(opts))
+                    )
                     result["consulted"] = True
                 else:
                     result = run_one(None if bench else cases[0])
@@ -330,6 +358,8 @@ def execute(opts, metadata, backend):
     elif text:
         summary = task_summary(cases, opts["repeat"], rows, opts["budget_ms"])
         summary.update(instruction_scores(rows))
+    elif workload == "industrial":
+        summary = industrial.summary(cases, opts, rows)
     elif single:
         summary = technician.summary(rows, opts["budget_ms"])
         if opts.get("hybrid"):

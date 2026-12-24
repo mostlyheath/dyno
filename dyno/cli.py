@@ -101,14 +101,14 @@ def arguments(argv):
         if command in ("run", "plan"):
             p.add_argument(
                 "--workload",
-                choices=("agent", "ifeval", *technician.WORKLOADS)
+                choices=("agent", "ifeval", "industrial", *technician.WORKLOADS)
                 + (("bench",) if command == "plan" else ()),
                 help="workload to check (default agent)",
             )
             p.add_argument(
                 "--hybrid",
                 action="store_true",
-                help="consult the model on multiple targets during extraction",
+                help="route selected extraction or industrial decisions to a model",
             )
             p.add_argument("--split", choices=lab.SPLITS, help="case split (smoke)")
         if command == "run":

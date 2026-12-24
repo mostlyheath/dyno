@@ -196,7 +196,8 @@ def history_row(path, m, summary, trials):
     require(m["run_id"] == summary["run_id"], "manifest and summary run IDs differ")
     require(m["kind"] in ("synthetic", "rules", "live"), "unknown run kind")
     require(
-        m["workload"] in ("agent", "classify", "extract", "bench", "ifeval"), "unknown workload"
+        m["workload"] in ("agent", "classify", "extract", "industrial", "bench", "ifeval"),
+        "unknown workload",
     )
     for key in ("kind", "workload", "experiment_id", "profile_id"):
         if key in summary:

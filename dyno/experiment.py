@@ -6,10 +6,11 @@ from argparse import Namespace
 from itertools import combinations
 from pathlib import Path
 
-from dyno import config, ifeval, lab, runner, technician
+from dyno import config, ifeval, industrial, lab, runner, technician
 from dyno.results import deployment_scope, distribution, indexed, load_run
 
 WORKLOADS = {
+    "industrial": "industrial",
     "technician-extract": "extract",
     "technician-classify": "classify",
     "board-agent": "agent",
@@ -87,7 +88,9 @@ def validate(spec):
             or (key == "accuracy_min" and v > 1)
             or (
                 key == "wrong_target_max"
-                and (type(v) is not int or workloads != ["technician-extract"])
+                and (
+                    type(v) is not int or not set(workloads) <= {"technician-extract", "industrial"}
+                )
             )
         ):
             raise ValueError(f"invalid or inapplicable {key}")
@@ -109,13 +112,15 @@ def prepare(spec, workloads, profiles, out, dry):
         )
         if workload != "ifeval":
             default = config.BOARD_CASES if workload == "agent" else config.TECHNICIAN_CASES
+            if workload == "industrial":
+                default = industrial.FILE
             common["cases"] = spec.get("cases", str(default))
         elif "cases" in spec:
             raise ValueError("IFEval requires its fixed prompt set")
         jobs[name] = {}
         for strategy in spec["strategies"]:
-            if strategy == "rules" and workload not in technician.WORKLOADS:
-                raise ValueError("rules require a technician workload")
+            if strategy == "rules" and workload not in config.SINGLE:
+                raise ValueError("rules require a technician or industrial workload")
             for model in [None] if strategy == "rules" else spec["models"]:
                 label = f"{strategy}-{model}" if model else "rules"
                 cli = dict(common, out=str(out / name / label))
@@ -141,6 +146,9 @@ def prepare(spec, workloads, profiles, out, dry):
                 ifeval.load(common["split"])
         else:
             opts = next(iter(jobs[name].values()))[0]
+            if workload == "industrial":
+                industrial.load(opts["cases"], opts["split"])
+                continue
             cases = [c for c in lab.load_cases(opts["cases"]) if c["split"] == opts["split"]]
             if not cases:
                 raise ValueError(f"empty split for {name}")
@@ -229,9 +237,15 @@ def measure(label, path, limits):
         consistent[case] = consistent.get(case, True) and row["status"] == "pass"
     k, n = sum(consistent.values()), len(consistent)
     calls = None
-    if m["workload"] in technician.WORKLOADS:
+    if m["workload"] in config.SINGLE:
         calls = sum(r.get("consulted", m["kind"] == "live") for r in rows)
     wrong = None
+    if m["workload"] == "industrial":
+        wrong = sum("wrong_target" in r["tags"] for r in rows)
+        result.update(
+            unsafe_decisions=sum(r["unsafe_decision"] for r in rows),
+            unnecessary_escalations=sum(r["unnecessary_escalation"] for r in rows),
+        )
     if m["workload"] == "extract":
         wrong = sum(wrong_target(r) for r in rows)
     result.update(

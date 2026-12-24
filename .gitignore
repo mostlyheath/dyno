@@ -29,6 +29,7 @@ secrets*
 *.ggml
 *.jsonl
 *.json
+!dyno/suites/industrial.json
 !dyno/suites/board_lab/cases.json
 !dyno/suites/ifeval/smoke.json
 !dyno/suites/technician/technician.json

@@ -35,6 +35,8 @@ The comparison should show **8 losses, 0 gains and 40 shared successes**. Use a 
 
 ## Compare strategies
 
+Test [250 industrial IoT decisions](docs/industrial.md) across eight categories with `python3 -m dyno run --workload industrial --rules --split main --out runs/plant`.
+
 Run a [multi-workload experiment](docs/experiments.md) offline with `python3 -m dyno experiment examples/experiment.json`. Add deployment profiles to compare rules, direct model calls and hybrid routing against accuracy, latency and wrong-target limits. Use `dyno analyze` to compare saved runs without contacting a model.
 
 With saved direct extraction runs, [simulate routing policies offline](docs/experiments.md#simulate-routing-offline) to see how many requests need a model, which readings target the wrong device and where a stronger local parser helps.

@@ -7,3 +7,4 @@ include tests/verify_ifeval.py
 include scripts/prepare_ifeval.py
 include examples/experiment.json
 include examples/sensor-aliases.json
+include scripts/industrial_cases.py

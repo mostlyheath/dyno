@@ -41,6 +41,7 @@ This example runs seven configurations serially. Rules run once per workload. Ea
 
 | Workload | Strategies | Interfaces |
 |---|---|---|
+| [industrial](industrial.md) | rules, model, hybrid | Chat Completions or System One |
 | technician-extract | rules, model, hybrid | Chat Completions or System One |
 | technician-classify | rules, model | Chat Completions or System One |
 | board-agent | model | Chat Completions |
@@ -87,7 +88,7 @@ dyno analyze runs/industrial-iot/technician-extract/rules runs/industrial-iot/te
 ```
 
 - Accuracy is strict passes divided by scored trials. The latency limit applies to nearest-rank p95 across all measured trials, including failures. Rules measure local execution. Service timings include transport. Run order and shared load can affect the result.
-- The extraction-only wrong-target limit counts trials that select a board or bay different from the expected target, including attempts when clarification or refusal was required. An invalid proposal rejected before target selection incurs no target attempt.
+- The extraction and industrial wrong-target limit counts trials that select a board or bay different from the expected target, including attempts when clarification or refusal was required. An invalid proposal rejected before target selection incurs no target attempt.
 - Requirements are inclusive and optional. Complete strategies meeting every limit rank by descending accuracy, then ascending p95 and label. This is an application comparison. Cost, power and hardware placement require separate evidence.
 - Consistency counts distinct cases passing every repeat. Wilson 95% intervals and two-sided exact McNemar tests use that binary case outcome. Gains and losses count cases changing consistency. Holm adjustment covers every pair of fully scored strategies within the workload, including those missing a threshold. The tests assume independent cases. Repeats share a case. Similar synthetic prompts can also be correlated. Treat these results as exploratory.
 - Analysis checks the workload, evaluation settings, grader, fixture hash and planned order. Strategies may differ in protocol, decoding and routing. Use `dyno compare` for [strict pairing](methodology.md) between compatible deployments.

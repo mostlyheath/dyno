@@ -5,13 +5,14 @@ import platform
 import re
 from pathlib import Path
 
-from dyno import lab, technician
+from dyno import industrial, lab, technician
 from dyno.backends.transport import Chat, SystemOne, api_root
 
 ROOT = Path(__file__).resolve().parent
 BOARD_CASES = ROOT / "suites/board_lab/cases.json"
 TECHNICIAN_CASES = ROOT / "suites/technician/technician.json"
 FIELD_CASES = ROOT / "suites/technician/field-check.json"
+SINGLE = (*technician.WORKLOADS, "industrial")
 DEFAULTS = dict(
     environment="unknown",
     deployment_target=False,
@@ -110,7 +111,7 @@ def configure(cli, config):
     if opts["deployment_target"] and opts["environment"] != "edge":
         raise ValueError("deployment_target requires environment=edge")
     workload = opts.get("workload", "agent")
-    single = workload in technician.WORKLOADS
+    single = workload in SINGLE
     if (single or workload == "ifeval" or opts["command"] == "bench") and "mode" in cli:
         raise ValueError("--mode applies to the agent only")
     if workload == "ifeval":
@@ -125,10 +126,16 @@ def configure(cli, config):
             or "max_tokens" in config.get("inference", {})
         ):
             opts["max_tokens"] = 2048
+    if workload == "industrial":
+        opts.setdefault("suite", "industrial")
+        if "cases" not in cli and "cases" not in config:
+            opts["cases"] = str(industrial.FILE)
     opts.setdefault("suite", "technician" if single else "board")
+    if (opts["suite"] == "industrial") != (workload == "industrial"):
+        raise ValueError("industrial requires its own workload and suite")
     if (workload == "ifeval") != (opts["suite"] == "ifeval"):
         raise ValueError("IFEval requires its own text workload and suite")
-    if single and opts["suite"] != "technician":
+    if workload in technician.WORKLOADS and opts["suite"] != "technician":
         raise ValueError("classify and extract require the technician suite")
     if opts["suite"] == "technician" and "cases" not in cli and "cases" not in config:
         opts["cases"] = str(TECHNICIAN_CASES)
@@ -257,16 +264,18 @@ def identifier(value):
 
 def check_workload(opts, meta):
     workload = opts.get("workload", "agent")
-    single = workload in technician.WORKLOADS
+    single = workload in SINGLE
     interface = meta["runtime"]["interface"]
-    if opts.get("hybrid") and (workload != "extract" or opts.get("rules")):
-        raise ValueError("--hybrid requires --workload extract and a live model")
+    if opts.get("hybrid") and (workload not in ("extract", "industrial") or opts.get("rules")):
+        raise ValueError("--hybrid requires --workload extract or industrial and a live model")
     if (
         opts.get("rules")
         or interface == "systemone"
         or ("interface" in opts and workload != "ifeval")
     ) and not single:
-        raise ValueError("rules and decision interfaces require --workload classify or extract")
+        raise ValueError(
+            "rules and decision interfaces require --workload classify or extract or industrial"
+        )
 
 
 def capability(opts, meta):
@@ -274,7 +283,7 @@ def capability(opts, meta):
         return "streaming"
     if opts.get("workload") == "ifeval":
         return "text"
-    if opts.get("workload") in technician.WORKLOADS:
+    if opts.get("workload") in SINGLE:
         return "decision" if meta["runtime"]["interface"] == "systemone" else "text"
     return opts["mode"]
 

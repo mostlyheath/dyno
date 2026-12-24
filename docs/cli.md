@@ -25,6 +25,7 @@ A profile ID names a trusted JSON file in `profiles/`. Use `--profiles DIR` to c
 |---|---|---|
 | Board agent | `--workload agent` (default) | `board-agent` |
 | Agent on technician fixtures | `--workload agent --suite technician` | Use `run` directly |
+| Industrial dispatch | `--workload industrial` | [industrial](industrial.md) |
 | Sensor classification | `--workload classify` | `technician-classify` |
 | Target extraction | `--workload extract` | `technician-extract` |
 | Selective model calls | `--workload extract --hybrid` | `technician-extract` with strategy `hybrid` |

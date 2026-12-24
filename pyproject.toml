@@ -31,6 +31,7 @@ dyno = [
     "report.html",
     "fonts/OFL.txt",
     "fonts/IBMPlex*-Latin1.woff2",
+    "suites/industrial.json",
     "suites/board_lab/cases.json",
     "suites/ifeval/smoke.json",
     "suites/technician/technician.json",
