@@ -19,6 +19,12 @@ jobs:
           python-version: ${{ matrix.python }}
       - run: python -S -m dyno check
       - run: python -S -m unittest discover -s tests -v
+      - name: Check industrial rules and custom dispatch
+        run: |
+          python -S -m dyno run --workload industrial --rules --split main --out runs/plant
+          python -S -m dyno gate runs/plant --min-accuracy 0.66 --max-wrong-targets 0 --max-unsafe 0 --max-model-calls 0
+          python -S -m examples.custom_eval
+          python -S -m dyno gate runs/dispatch --min-accuracy 1
 
   package:
     runs-on: ubuntu-latest

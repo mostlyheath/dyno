@@ -2,7 +2,7 @@
 
 **Question to answer first.** On one device, how does changing the runtime for one model affect the number of tasks it gets right, the time users wait and the resources it consumes?
 
-This review describes [the 0.1.0 source at 1f1d93c](https://github.com/mostlyheath/dyno/tree/1f1d93c410f1ef8023e1550179bace5046d35951). Milestones 2A, 2B and 3 are implemented in this checkout. The current CLI also supports [experiment matrices and routing simulation](experiments.md). Later milestones are proposals. See the [documentation index](README.md) for commands that work today.
+This review describes [the 0.1.0 source at 1f1d93c](https://github.com/mostlyheath/dyno/tree/1f1d93c410f1ef8023e1550179bace5046d35951). Milestones 2A, 2B and 3 are implemented in this checkout. The current CLI also supports [experiment matrices and routing simulation](experiments.md). Milestones 4 and 5 have initial implementations that need hardware validation. See the [documentation index](README.md) for commands that work today.
 
 ## Follow one result through the harness
 
@@ -35,7 +35,7 @@ The separate `bench` command streams a fixed text request. Its first visible tex
 | Offline core | Serial execution, standard library, fresh state, strict parsing, validation before mutation and separate action and answer checks | Keep the known eight-loss demo as a regression test through every refactor. |
 | Deployment | Configuration precedence, unique run IDs, recorded metadata, declared capabilities and probe evidence | Separate the server, engine, interface and compute path. Record how placement was verified. |
 | Workloads | Agent, [classification and extraction](../dyno/technician.py), [selective routing](../dyno/hybrid.py) and rules | The runner branches on the workload, and both suites use board fixtures. Give a new text suite its own loader and grader without requiring a board. |
-| Measurement | Attempt and success latencies, deadlines, coverage, first visible text and estimated decode tokens/s | Add prompt length and cache controls, counts of usable samples and reasons for missing values. [Local RSS](../dyno/telemetry/memory.py) covers one process. Device memory, prefill, cold load, energy and thermal behavior remain unmeasured. |
+| Measurement | Attempt and success latencies, deadlines, coverage, first visible text and estimated decode tokens/s | Add prompt length and cache controls, counts of usable samples and reasons for missing values. [Local RSS](../dyno/telemetry/memory.py) covers one process. The [current benchmark](methodology.md#loaded-and-first-request-benchmarks) supports load controls, operator-declared cold starts and optional Linux sensors. Accelerator memory and engine prefill remain open. |
 | Evidence | Versioned manifests, case snapshots, incremental traces, summaries, Markdown and offline HTML | The rebuildable CSV now associates speed and quality runs by experiment and profile. Preserve existing run folders and readers. |
 
 ### Three checks that shape the design
@@ -128,9 +128,9 @@ The [IFEval workload](ifeval.md) measures strict and loose instruction following
 
 Next consider [BFCL](https://proceedings.mlr.press/v267/patil25a.html) for tool selection and arguments, [GSM8K](https://github.com/openai/grade-school-math) for numeric reasoning and [RULER](https://arxiv.org/abs/2404.06654) for context length. BFCL-style parallel calls need a separate protocol because today’s board agent rejects multiple calls per turn. RULER needs reliable token counts and a truncation check. Add one suite at a time with known passes, known failures and a reference comparison.
 
-**4 · Strengthen speed measurements.** Define short and long prompts, verify actual token counts, distinguish cold startup from warm requests and record cache policy. Preserve a reason for every unavailable rate. Verify with deterministic streams containing missing usage, hidden output and coalesced chunks. Measure prefill inside the engine when available. Client first-visible time includes more than prefill.
+**4 · Validate speed measurements.** The [stream benchmark](methodology.md#loaded-and-first-request-benchmarks) supports short and long prompts, token count checks, cache labels, concurrency and declared cold starts. Compare client first-visible timing to engine prefill and confirm restarts on the device.
 
-**5 · Add device evidence.** Start with one read-only collector on one device. Record measurement source, units, scope, clock alignment and sampling interval. Test a missing sensor and an actual fallback. Require a matched measured batch including failed attempts before reporting joules per success. Keep hardware-specific packages outside the offline core.
+**5 · Validate device evidence.** Exercise the [Linux collector](methodology.md#linux-sensors) on a calibrated device. Compare the counter to a known meter, check thermal behavior and verify actual fallback. Keep hardware-specific packages outside the offline core.
 
 Defer automatic runtime switching, fleet scheduling, a database and a hosted UI until the CSV and a matched device experiment expose a concrete need.
 

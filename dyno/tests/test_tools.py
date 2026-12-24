@@ -98,9 +98,38 @@ class ToolTest(unittest.TestCase):
         )
         evaluate(cases, str.upper, model="B", out=b, **args)
         self.assertIn("2 losses", self.invoke("compare", a, b))
+        self.invoke("gate", b, "--reference", a, "--max-losses", 1, code=1)
+        self.invoke("gate", b, "--reference", a, "--max-losses", 2)
         self.invoke("report", b, "--reference", a, "--out", self.root / "out.html")
         self.invoke("dashboard", self.root, "--out", self.root / "history.html")
         with self.assertRaises(ValueError):
             evaluate(cases, str, grade=lambda a, b: True, model="C", out=self.root / "c", **args)
         result = evaluate(cases, lambda _: 1 / 0, out=self.root / "d", model="D", **args)
         self.assertEqual(result["coverage"]["infra_error"], 2)
+
+    def test_rules_gate(self):
+        self.invoke(
+            "run", "--rules", "--workload", "industrial", "--split", "main", "--out", self.rules
+        )
+        self.invoke(
+            "gate",
+            self.rules,
+            "--min-accuracy",
+            "0.66",
+            "--max-wrong-targets",
+            0,
+            "--max-unsafe",
+            0,
+            "--max-model-calls",
+            0,
+        )
+        self.invoke("gate", self.rules, "--min-accuracy", "0.67", code=1)
+        self.invoke("gate", self.rules, "--min-accuracy", "nan", code=2)
+        self.invoke("gate", self.rules, "--require-edge", code=1)
+        self.invoke("gate", self.rules, "--min-decode", 0, code=1)
+        self.invoke("gate", self.rules, "--max-losses", 0, code=2)
+        file = self.rules / "summary.json"
+        summary = json.loads(file.read_bytes())
+        summary["strict"]["value"] = 1
+        file.write_text(json.dumps(summary))
+        self.invoke("gate", self.rules, "--min-accuracy", 1, code=2)

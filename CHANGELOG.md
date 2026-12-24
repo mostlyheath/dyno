@@ -4,6 +4,10 @@
 
 First public release candidate.
 
+- Evaluate 250 industrial decisions with rules, models or hybrid routing. Gate regressions in CI.
+- Explore matched run history in an offline dashboard and carry Python experiment archives to disconnected devices.
+- Run concurrent streaming benchmarks, record local Linux sensor measurements and evaluate custom Python predictors.
+
 - Simulate technician routing policies offline from recorded chat or decision responses. Compare call counts, consistency, wrong targets and unnecessary clarifications with optional sensor aliases.
 - Separate designated edge deployment candidates from general strategy comparisons. Record environment and target status in run artifacts and CSV history.
 - Run JSON or optional YAML experiment matrices, rank strategies against requirements and analyze paired case consistency offline. Hybrid extraction supports both Chat Completions and System One.
@@ -15,4 +19,4 @@ First public release candidate.
 - Measure strict and loose instruction following by prompt and by instruction. Try the eight-prompt Dyno demo offline or use the optional pinned IFEval dataset and reference scorer.
 - Save reproducible trial plans, compare compatible runs, benchmark streaming responses and optionally sample local process memory.
 
-Hardware-specific adapters, accelerator telemetry and energy measurements remain future work.
+Hardware-specific adapters and accelerator memory collectors remain future work.

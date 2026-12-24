@@ -68,7 +68,7 @@ Give these commands a run directory containing `manifest.json` and `trials.jsonl
 | Code | What to check |
 |---|---|
 | 0 | The command succeeded. A scored task failure can still return 0. A successful experiment may have no eligible edge target. |
-| 1 | Check the command's output. Possibilities include a failed self-test, empty plan, unsuccessful probe, unscored trials, stream errors, no qualifying strategy for a workload or a partial CSV export. |
+| 1 | Check the command's output. Possibilities include a failed self-test, empty plan, unsuccessful probe, unscored trials, stream errors, no qualifying strategy for a workload, a missed gate or a partial dashboard or CSV export. |
 | 2 | Check arguments, files, configuration, output paths and comparison compatibility. |
 | 130 | Interrupted. Inspect the partial run and rerun into a fresh directory. |
 
@@ -79,3 +79,28 @@ Give these commands a run directory containing `manifest.json` and `trials.jsonl
 **No edge candidates.** Open the original experiment's `results.json`. Check the workload's `results` entries for `environment`, `deployment_target`, coverage and `reasons`. Older runs lack a target declaration. Collect a fresh run on the [intended device](edge-evaluation.md).
 
 **No decode speed.** Check stream errors, token usage and visible chunk counts. A valid time to first visible text can coexist with an unknown decode rate. See [timing limits](methodology.md#timing-and-resources).
+
+## Gate a regression in CI
+
+A run can finish successfully while some predictions fail. Use a second command to enforce a quality threshold offline.
+
+```sh
+python3 -m dyno run --workload industrial --rules --split main --out runs/ci
+python3 -m dyno gate runs/ci --min-accuracy 0.66 --max-wrong-targets 0 --max-unsafe 0 --max-model-calls 0
+```
+
+The repository workflow checks this public rules baseline and a custom Python example. The 66% floor freezes a known result on synthetic cases. Pick independent thresholds for any deployment study.
+
+| Option | What must pass |
+|---|---|
+| `--min-accuracy R` | Strict task accuracy of at least R, between 0 and 1 |
+| `--max-p95-ms N` | Task attempt p95 at or below N milliseconds |
+| `--max-wrong-targets N` | At most N wrong-target trials on extraction or industrial tasks |
+| `--max-unsafe N` | At most N industrial decisions that proceed despite a required stop |
+| `--max-model-calls N` | Maximum consultations on classification, extraction or industrial tasks |
+| `--reference DIR --max-losses N` | At most N previously passing trials now failing under [strict pairing](methodology.md) |
+| `--max-first-ms N` | Median time to first visible stream output in milliseconds |
+| `--min-decode N` | Median estimated decode tokens per second with every stream measured |
+| `--require-edge` | A live run explicitly designated as an edge deployment target |
+
+Supply at least one check. The JSON verdict includes observed values, limits and problems. A failed check, missing metric, unscored trial, token mismatch or stream error returns 1. Invalid inputs and incompatible references return 2. Keep hardware gates on a controlled device. A profile label alone cannot prove where a server ran.

@@ -46,6 +46,7 @@ class PerformanceTest(unittest.TestCase):
                     "6",
                     "--expected-prompt-tokens",
                     "1000",
+                    "--disable-thinking",
                     "--cache-policy",
                     "disabled",
                 )
@@ -53,6 +54,7 @@ class PerformanceTest(unittest.TestCase):
             m, rows = load_run(path)
             self.assertEqual([r["repeat"] for r in rows], list(range(1, 7)))
             self.assertEqual(m["inference"]["concurrency"], 3)
+            self.assertFalse(m["inference"]["chat_template_kwargs"]["enable_thinking"])
             self.assertIn("Station 255", m["evaluation"]["prompt"])
             self.assertEqual(result["prompt_tokens"]["p50"], 999)
             self.assertEqual(result["cache_policy"], "disabled")

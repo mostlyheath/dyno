@@ -39,7 +39,7 @@ def build(args):
     files["study.json"] = json.dumps(spec, allow_nan=False).encode()
     # Include only runtime modules and published fixtures, never profiles or adjacent files.
     root = config.ROOT
-    modules = "__init__ __main__ bundle cli config dashboard experiment grading history hybrid ifeval industrial lab protocol report results runner simulate technician backends/__init__ backends/scripted backends/transport telemetry/__init__ telemetry/memory telemetry/linux".split()
+    modules = "__init__ __main__ bundle cli config dashboard experiment gate grading history hybrid ifeval industrial lab protocol report results runner simulate technician backends/__init__ backends/scripted backends/transport telemetry/__init__ telemetry/memory telemetry/linux".split()
     assets = [
         "suites/" + name + ".json"
         for name in (

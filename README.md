@@ -112,9 +112,9 @@ python3 -m dyno plan --profiles examples/profiles --model lfm3-1.7b --target iq9
 
 Both examples request NPU placement. Dyno shows which settings go into the request and what evidence is missing. These profiles illustrate a proposed experiment. They make no claim about device support or measured performance. [Configure your own profiles and run the comparison](docs/getting-started.md#select-a-deployment-profile).
 
-## Keep a CSV history
+## Explore your run history
 
-After the demo or any live runs, rebuild your [local results table](docs/getting-started.md#build-a-csv-history) offline.
+After the demo or any live runs, build a [local results table](docs/getting-started.md#build-a-csv-history) and an [interactive dashboard](docs/experiments.md#explore-run-history) offline.
 
 ```sh
 python3 -m dyno export runs --out runs/benchmarks.csv
@@ -133,6 +133,8 @@ Each finalized run gets one row. Filter by `experiment_id` and `profile_id` to f
 The bundled tasks are small, public, synthetic examples. They are useful for finding regressions. For deployment decisions, bring representative cases and run the model on the target hardware. Dyno does not infer accelerator placement, engine speed or energy use from client timings.
 
 ## Explore further
+
+- [CI regression gates](docs/cli.md#gate-a-regression-in-ci) check accuracy, latency, safety and paired losses offline.
 
 - [Python SDK](docs/creating-evals.md#evaluate-a-python-function) records a custom predictor and grader in the same report format.
 - [Portable experiments](docs/portable.md) take the runner and cases to a disconnected device and import the results.

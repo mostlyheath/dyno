@@ -11,6 +11,7 @@ from dyno import (
     bundle,
     dashboard,
     experiment,
+    gate,
     history,
     hybrid,
     lab,
@@ -48,6 +49,7 @@ def arguments(argv):
     parser = argparse.ArgumentParser(prog="dyno", description=__doc__)
     parser.add_argument("--version", action="version", version=f"dyno {__version__}")
     sub = parser.add_subparsers(dest="command", required=True)
+    gate.register(sub)
     sub.add_parser("check", help="run all offline tests")
     analysis = sub.add_parser("analyze", help="compare saved strategies on matched tasks offline")
     analysis.add_argument("directories", nargs="+", help="run directories with distinct names")
@@ -219,6 +221,8 @@ def print_plan(result):
 
 
 def dispatch(args):
+    if args.command == "gate":
+        return gate.run(args)
     if args.command == "bundle":
         return bundle.build(args)
     if args.command == "import":
@@ -334,7 +338,7 @@ def main(argv=None):
         return dispatch(arguments(argv))
     except KeyboardInterrupt:
         return 130
-    except (OSError, ValueError, KeyError, TypeError) as error:
+    except (OSError, ValueError, KeyError, TypeError, AttributeError, OverflowError) as error:
         print(f"error: {error}", file=sys.stderr)
         return 2
     finally:

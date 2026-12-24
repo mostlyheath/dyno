@@ -28,4 +28,4 @@ npm run deploy
 npm test -- https://dyno.mostlyheath.com/
 ```
 
-The deploy script rebuilds from source and uploads static files to the domain in [cloudflare.config.ts](cloudflare.config.ts). When the public CLI catches up with the development checkout, review the development notices and source links in the site generator.
+The deploy script rebuilds from source and uploads static files to the domain in [cloudflare.config.ts](cloudflare.config.ts).

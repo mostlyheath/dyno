@@ -7,7 +7,7 @@ flowchart LR
     M -->|One live deployment| R
     E[Experiment definition] --> M
     E -->|One job per strategy and profile| R
-    C[Case file] --> R[Serial runner]
+    C[Case file] --> R[Task and stream runner]
     R -->|Prompt and public tools| B[Backend]
     B -->|Response| P[Protocol parser]
     B -->|IFEval text| I[Instruction checks]
@@ -19,7 +19,9 @@ flowchart LR
     G --> L[Local run files]
     R -->|Timings and usage| L
     L --> V[Comparison and HTML report]
-    L --> H[CSV history]
+    L --> H[CSV history and dashboard]
+    L --> Q[Regression gates]
+    X[Python SDK] --> L
     L --> A[Strategy analysis]
     A --> K[General and edge rankings]
     L -->|Direct extraction responses| T[Offline policy simulation]

@@ -147,8 +147,6 @@ md.renderer.rules.table_open = () => '<div class="table"><table>';
 md.renderer.rules.table_close = () => "</table></div>";
 const urls = new Map(pages.map((p) => [p.file, p.href]));
 urls.set("README.md", "/");
-urls.set("dyno/experiment.py", "/experiments/");
-urls.set("dyno/simulate.py", "/experiments/#simulate-routing-offline");
 function url(from, href) {
   if (/^(https?:|#|mailto:)/.test(href)) return href;
   const [local, fragment] = href.split("#");
@@ -168,11 +166,6 @@ function render(page) {
       "\n\nOpen **`runs/demo/report.html`**. The regression loses 8 of 48 trials. [Inspect a missed sensor reading](../examples/comparison.md) to see how the grader checks the agent’s actions.\n\n[Preview the trial report](demo.png)\n\n" +
       source.slice(source.indexOf("## Start with one question"));
   }
-  if (page.href === "/")
-    source = source.replace(
-      "From a source checkout",
-      "This walkthrough uses the development version of Dyno. Check for `experiment` in `python3 -m dyno --help` before continuing.\n\nFrom a source checkout",
-    );
   const tokens = md.parse(source, {});
   page.toc = [];
   let section;
@@ -232,9 +225,6 @@ function template(page, content) {
     p
       ? `<a class="${dir}" href="${p.href}">${icon(dir === "Next" ? "arrow-right" : "arrow-left")}<span><small>${dir}</small>${p.title}</span></a>`
       : "";
-  const dev = ["Experiments", "Edge evaluation", "CLI reference"].includes(
-    page.title,
-  );
   const title = esc(
     home ? "Dyno — Evaluate AI on the edge" : page.title + " · Dyno docs",
   );
@@ -249,7 +239,7 @@ function template(page, content) {
   <button id="theme" aria-label="Switch color theme">${icon("moon")}${icon("sun")}</button></div></header>
   <div class="layout"><div id="shade"></div><nav id="sidebar" aria-label="Documentation">${nav}</nav>
   <main id="content">${home ? hero() : `<div class="crumb">${esc(page.group)} ${icon("chevron-right")} ${page.title}</div>`}
-  <article>${dev ? content.replace("</h1>", '</h1><aside class="note">Development preview · The experiment, analyze and simulate commands require a checkout that lists them in <code>dyno --help</code>.</aside>') : content}</article>
+  <article>${content}</article>
   <div class="pager">${adjacent(pages[index - 1], "Previous")}${adjacent(pages[index + 1], "Next")}</div>
   <footer>Dyno <span>·</span> <a href="${repo}/blob/main/LICENSE">Apache 2.0</a> <span>·</span> <a href="/licenses.txt">Font and icon licenses</a></footer></main>
   ${!home && page.toc.length ? `<aside class="toc"><h2>On this page</h2>${page.toc.map((h) => `<a href="#${h.id}">${esc(h.title)}</a>`).join("")}</aside>` : ""}
