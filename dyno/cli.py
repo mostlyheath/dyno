@@ -6,7 +6,7 @@ import os
 import sys
 import unittest
 
-from dyno import __version__, experiment, history, hybrid, lab, simulate, technician
+from dyno import __version__, dashboard, experiment, history, hybrid, lab, simulate, technician
 from dyno.backends.transport import doctor
 from dyno.config import ROOT, plan, resolve, settings
 from dyno.report import render
@@ -51,6 +51,9 @@ def arguments(argv):
     demo.add_argument("--out", required=True)
     demo.add_argument("--suite", choices=("board", "ifeval"), default="board")
     demo.add_argument("--mode", choices=("native", "json"), default="native")
+    dash = sub.add_parser("dashboard", help="explore saved runs in a standalone HTML dashboard")
+    dash.add_argument("directory")
+    dash.add_argument("--out", required=True)
     export = sub.add_parser("export", help="rebuild a CSV history from finalized runs offline")
     export.add_argument("directory", help="one run or a directory to search recursively")
     export.add_argument("--out", required=True, help="CSV file to create or refresh")
@@ -210,6 +213,8 @@ def dispatch(args):
         return 0 if result["selected"] else 1
     if args.command == "demo":
         demo(args)
+    elif args.command == "dashboard":
+        return dashboard.render(args.directory, args.out, lambda x: print(x, file=sys.stderr))
     elif args.command == "export":
         count, skipped, duplicates = history.export(
             args.directory, args.out, lambda message: print(message, file=sys.stderr)

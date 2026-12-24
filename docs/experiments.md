@@ -120,3 +120,13 @@ The two alias policies appear with `--aliases`. The [example dictionary](../exam
 Read `report.md` for the comparison and `simulation.json` for each trial's selected plan, consultation flag, verdict and failure tags. Without `--out`, Dyno prints the report. Use `--json` for machine-readable output. An unnecessary clarification means the request had a specific read target and the selected action was to ask for clarification. Wrong-target counts and paired consistency tests follow the experiment definitions above.
 
 Calls estimate how often the application would consult the model using the saved sample. A malformed proposal still counts as a consultation. Selective policies retain the local decision in that case. The simulator estimates neither latency nor edge suitability. Validate the chosen policy live on the intended device before deployment.
+
+## Explore run history
+
+```sh
+python3 -m dyno dashboard runs/local-study --out runs/local-study/dashboard.html
+```
+
+Open the HTML locally. Select a group with matching fixtures, evaluation settings, grader and trial order. Stream groups also separate load and declared cache settings. Choose time for history or a cost axis to see the frontier. A point is on the frontier if no other plotted run has at least its score at equal or lower cost with one strict improvement. This compares two quantities at a time. Use the table to review errors, wrong targets and unsafe decisions separately.
+
+The initial view includes local baselines and development machines. Choose **Designated edge only** for live runs explicitly tagged as edge deployment targets. Compare like sensor scopes and equivalent process boundaries. Missing measurements, stream errors, token check failures and unscored trials keep a run off the plot. The dashboard uses the CSV history checks and contains labels and metrics. Keep it private.

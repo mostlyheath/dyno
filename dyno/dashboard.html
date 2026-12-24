@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; font-src data:; script-src 'unsafe-inline'">
+<title>Dyno · Experiment dashboard</title>
+<style>
+/* FONTS */
+*{box-sizing:border-box}body{margin:0;background:#f6f5ef;color:#212823;font:16px 'IBM Plex Sans',sans-serif}
+main{margin:auto;max-width:1180px;padding:32px 4vw}header,.controls{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}
+header{padding-bottom:18px;border-bottom:2px solid}strong{font-size:26px;letter-spacing:-1px}b{color:#cb430d;letter-spacing:-2px}
+small,label,th,td,svg{font:13px 'IBM Plex Mono',monospace}small,label{font-weight:600}h1{letter-spacing:-.045em;font-size:clamp(32px,5vw,56px);margin:24px 0 16px}
+select{font:inherit;display:block;padding:9px;border:1px solid #b5baaf;background:white;color:inherit;margin-top:5px;max-width:100%}
+label{max-width:100%}input{accent-color:#bb420c}section{margin:24px 0;padding:20px;background:white;border:1px solid #d9dcd2;border-radius:8px}
+h2{margin:0;font-size:21px}p{color:#555d58;font-size:14px;margin:12px 0 0}svg{width:100%;display:block;margin-top:12px}
+.scroll{overflow:auto}table{width:100%;border-collapse:collapse;white-space:nowrap;text-align:right}
+td,th{padding:12px 10px;border-bottom:1px solid #d6d9d1}th{cursor:pointer;background:#eceee7}th:first-child,td:first-child{text-align:left}
+tr:hover,tr.active{background:#feeadb}tr[data-key]{cursor:pointer}.bad{color:#b53107;font-weight:600}button{border:0;background:none;color:inherit;padding:0;font:inherit;cursor:pointer}
+#detail{overflow-wrap:anywhere}circle:focus,circle:hover{stroke:#272b26;stroke-width:3}
+@media(max-width:650px){section{padding:12px}main{padding:20px 12px}label,select{width:100%}svg{font-size:11px}}
+</style>
+<main><header><strong><b>///</b> dyno</strong><small id="total"></small></header>
+<h1>Experiment dashboard</h1>
+<div class="controls">
+<label>Matched runs<select id="group"></select></label>
+<label>Horizontal axis<select id="axis"></select></label>
+<label>View<select id="view"><option>All runs</option><option>Designated edge only</option><option>Development only</option></select></label>
+</div>
+<section><div class="controls"><h2 id="metric"></h2><small id="counts"></small></div>
+<svg role="img" aria-label="Measurements for selected runs"></svg>
+<p id="legend"></p></section>
+<div class="controls"><h2>Run history</h2><small>Choose a row to inspect it</small></div>
+<div class="scroll"><table><thead></thead><tbody></tbody></table></div><p id="detail" aria-live="polite"></p>
+<p>Orange marks the observed frontier among eligible runs in this view. It says nothing about statistical significance, safety or verified accelerator placement. Missing readings stay blank (—).</p>
+</main>
+<script type="application/json" id="data">RUN_DATA</script>
+<script>
+const $=q=>document.querySelector(q), data=JSON.parse($('#data').textContent), svg=$('svg')
+const group=$('#group'), axis=$('#axis'), view=$('#view'), fmt=n=>Number.isFinite(n)?n.toLocaleString('en-US',{maximumSignificantDigits:4}):n??'—'
+const title=r=>[r.workload,r.split??r.prompt_size,r.start_state,r.prompt_size&&r.concurrency+'×',r.cohort].filter(Boolean).join(' · ')
+$('#total').textContent=data.length+' SAVED RUNS'
+for(const [id,label] of new Map(data.map(r=>[r.cohort,title(r)])))group.add(new Option(label,id))
+const edge=r=>r.kind==='live'&&r.environment==='edge'&&r.deployment_target==='true'
+data.forEach((r,i)=>{r.index=i+1;r.label=(r.protocol.startsWith('hybrid-')?'Hybrid + ':'')+(r.profile_id||r.model||r.kind);r.origin=edge(r)?'edge target':r.kind==='live'?r.environment:r.kind;r.date=r.started_utc.slice(0,19).replace('T',' ');r.accuracy=r.strict_rate==null?null:r.strict_rate*100;r.unscored=r.planned-r.scored})
+let bench,sort,sign,selected
+function reset(){
+ bench=data.find(r=>r.cohort===group.value).workload==='bench'
+ axis.replaceChildren()
+ for(const [key,label] of [...(bench?[['first_visible_p50_ms','First visible p50 (ms)']]:[['task_p95_ms','Task p95 (ms)'],['joules','Joules per success']]),['memory_mb','Peak RSS (MiB)'],['time','Start time (UTC)']])axis.add(new Option(label,key))
+ sort='started_utc';sign=-1;selected=null;draw()
+}
+function draw(){
+ const time=axis.value==='time', items=data.filter(r=>r.cohort===group.value&&(!view.selectedIndex||(view.selectedIndex===1?edge(r):r.environment==='development')))
+ const y=bench?'decode_p50_tokens_s':'accuracy'
+ items.forEach(r=>{r.time=Date.parse(r.started_utc);r.x=r[axis.value];r.y=r[y]})
+ const eligible=items.filter(r=>Number.isFinite(r.x)&&Number.isFinite(r.y)&&(bench?!r.stream_errors&&!r.token_errors:r.unscored===0))
+ const front=eligible.filter(r=>!time&&!eligible.some(o=>o.x<=r.x&&o.y>=r.y&&(o.x<r.x||o.y>r.y))).sort((a,b)=>a.x-b.x)
+ $('#metric').textContent=bench?'Median decode speed · tokens/s':'Strict accuracy · %'
+ $('#counts').textContent=eligible.length+' plotted / '+items.length+' runs'
+ $('#legend').textContent=!eligible.length?'No matching complete measurements. Try another view or axis.':(time?'History in UTC. ':'Lower cost and higher scores are better. ')+ 'Numbers match the table. Runs with errors or missing measurements are omitted from the plot.'
+ svg.replaceChildren()
+ function shape(tag,attrs,text){
+ const e=document.createElementNS(svg.namespaceURI,tag);for(const [k,v] of Object.entries(attrs))e.setAttribute(k,v);if(text!=null)e.textContent=text;svg.append(e);return e
+ }
+ const w=Math.max(280,svg.clientWidth),h=242
+ svg.setAttribute('viewBox',`0 0 ${w} 305`)
+ const lo=time&&eligible.length?Math.min(...eligible.map(r=>r.x)):0, hi=Math.max(lo+1,...eligible.map(r=>r.x)), ymax=bench?Math.max(1,...eligible.map(r=>r.y)):100
+ const X=r=>54+(w-104)*(r.x-lo)/(hi-lo), Y=r=>h-216*r.y/ymax
+ for(let i=0;i<=4;i++){
+ const top=h-i*54
+ shape('line',{x1:49,y1:top,x2:w-34,y2:top,stroke:'#e3e6dc'})
+ shape('text',{x:43,y:top+4,'text-anchor':'end'},fmt(i*ymax/4))
+ }
+ const n=w<520?2:4
+ if(eligible.length)for(let i=0;i<=n;i++){
+ const x=lo+(hi-lo)*i/n
+ shape('text',{x:54+(w-104)*i/n,y:264,'text-anchor':'middle'},time?new Date(x).toISOString().slice(...(hi-lo>=86400000?[5,10]:[11,19])):fmt(x))
+ }
+ shape('text',{x:w/2,y:299,'text-anchor':'middle'},axis.selectedOptions[0].text)
+ if(front.length)shape('polyline',{points:front.map(r=>[X(r),Y(r)].join(',')).join(' '),stroke:'#da5118','stroke-width':2,fill:'none'})
+ const clusters=new Map()
+ for(const r of eligible){
+ const x=X(r), yy=Y(r), key=Math.round(x)+','+Math.round(yy)
+ if(!clusters.has(key))clusters.set(key,[])
+ clusters.get(key).push(r)
+ const dot=shape('circle',{cx:x,cy:yy,r:r===selected?9:6,fill:front.includes(r)?'#d84b10':'#17564d',tabindex:0,'aria-label':r.label})
+ dot.onclick=()=>choose(r);dot.onkeydown=e=>{if(e.key==='Enter')choose(r)}
+ }
+ for(const list of clusters.values()){const r=list[0];shape('text',{x:X(r)+7,y:Y(r)-8},'#'+r.index+(list.length>1?' +'+(list.length-1):''))}
+ const cols={index:'#',label:'Strategy',origin:'Scope',target:'Device',...(bench?{first_visible_p50_ms:'First ms',decode_p50_tokens_s:'tok/s',streams_per_s:'Streams/s',stream_errors:'Errors',token_errors:'Token errors'}:{accuracy:'Pass %',unscored:'Unscored',task_p95_ms:'p95 ms',wrong:'Wrong target',unsafe:'Unsafe',calls:'Calls',joules:'J/pass'}),memory_mb:'RSS MiB',date:'UTC'}
+ $('thead').replaceChildren();const head=$('thead').insertRow()
+ for(const [key,label] of Object.entries(cols)){
+ const cell=document.createElement('th'),btn=document.createElement('button');btn.textContent=label+(key===sort?(sign===1?' ↑':' ↓'):'');cell.append(btn);cell.onclick=()=>{sign=sort===key?-sign:1;sort=key;draw()};head.append(cell)
+ }
+ $('tbody').replaceChildren()
+ for(const r of items.sort((a,b)=>a[sort]==null?+(b[sort]!=null):b[sort]==null?-1:sign*((a[sort]>b[sort])-(a[sort]<b[sort])))){
+ const row=$('tbody').insertRow();row.dataset.key=r.index;row.tabIndex=0;row.onclick=()=>choose(r);row.onkeydown=e=>{if(e.key==='Enter')choose(r)}
+ if(r===selected)row.className='active'
+ for(const key of Object.keys(cols)){
+ const td=row.insertCell();td.textContent=fmt(r[key]);if(['wrong','unsafe','unscored','stream_errors','token_errors'].includes(key)&&r[key])td.className='bad'
+ }
+ }
+ $('#detail').textContent=items.includes(selected)?[selected.run_id,selected.model,selected.protocol,selected.engine,selected.observed_compute,selected.experiment_id,front.includes(selected)&&'On frontier'].filter(Boolean).join(' · '):items.length?'':'No matching runs in this view.'
+}
+function choose(r){selected=r;draw()}
+group.onchange=reset;axis.onchange=view.onchange=window.onresize=draw;reset()
+</script></html>

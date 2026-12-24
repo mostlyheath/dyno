@@ -290,7 +290,7 @@ def run_folders(root):
             yield Path(path)
 
 
-def export(directory, output, warn):
+def collect(directory, warn, enrich=None):
     """Index each distinct run once. Never choose between conflicting copies."""
     root = Path(directory)
     if not root.is_dir():
@@ -311,6 +311,8 @@ def export(directory, output, warn):
                     f"conflicting copies of a run in {source.relative_to(root)} and {path.relative_to(root)}"
                 )
             row = history_row(path, m, summary, trials)
+            if enrich:
+                row.update(enrich(m, summary, trials))
         except (
             OSError,
             Invalid,
@@ -330,5 +332,10 @@ def export(directory, output, warn):
     if not rows:
         raise ValueError("no valid finalized runs, output unchanged")
     ordered = sorted(rows.values(), key=lambda row: (row["started_utc"], row["run_id"]))
+    return ordered, skipped, duplicates
+
+
+def export(directory, output, warn):
+    ordered, skipped, duplicates = collect(directory, warn)
     write_csv(Path(output), ordered)
-    return len(rows), skipped, duplicates
+    return len(ordered), skipped, duplicates

@@ -132,7 +132,7 @@ Next consider [BFCL](https://proceedings.mlr.press/v267/patil25a.html) for tool 
 
 **5 · Add device evidence.** Start with one read-only collector on one device. Record measurement source, units, scope, clock alignment and sampling interval. Test a missing sensor and an actual fallback. Require a matched measured batch including failed attempts before reporting joules per success. Keep hardware-specific packages outside the offline core.
 
-Defer automatic runtime switching, fleet scheduling, a database and an aggregate UI until the CSV and a matched device experiment expose a concrete need.
+Defer automatic runtime switching, fleet scheduling, a database and a hosted UI until the CSV and a matched device experiment expose a concrete need.
 
 ## Future workload · Can a small model set up an inference device?
 

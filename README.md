@@ -118,6 +118,7 @@ After the demo or any live runs, rebuild your [local results table](docs/getting
 
 ```sh
 python3 -m dyno export runs --out runs/benchmarks.csv
+python3 -m dyno dashboard runs --out runs/dashboard.html
 ```
 
 Each finalized run gets one row. Filter by `experiment_id` and `profile_id` to find the task scores and streaming measurements for the same deployment. Both development and edge servers produce `kind=live` rows. For deployment decisions, check the original experiment’s [edge ranking](docs/experiments.md#edge-deployment-candidates).

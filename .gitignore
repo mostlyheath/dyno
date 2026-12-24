@@ -44,6 +44,7 @@ secrets*
 !.github/workflows/*.yml
 *.html
 !dyno/report.html
+!dyno/dashboard.html
 report.md
 
 # Python and developer tools
