@@ -59,6 +59,7 @@ const pages = Object.entries(groups).flatMap(([group, items]) =>
 );
 const downloads = [
   "examples/experiment.json",
+  "examples/custom_eval.py",
   "examples/chat.example.json",
   "examples/decision.example.json",
   "examples/profiles/iq9-geniex.json",

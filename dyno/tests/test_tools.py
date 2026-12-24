@@ -86,3 +86,21 @@ class ToolTest(unittest.TestCase):
         self.assertIsNone(summary["joules_per_success"])
         self.assertEqual(summary["energy"]["peak_c"], 41.5)
         self.assertNotIn(str(self.root), json.dumps(summary))
+
+    def test_python_sdk(self):
+        from dyno.sdk import evaluate
+
+        a, b = self.root / "a", self.root / "b"
+        cases = [dict(id="one", prompt="P", expected="p")]
+        args = dict(suite="test", repeats=2)
+        self.assertEqual(
+            evaluate(cases, str.lower, model="A", out=a, **args)["coverage"]["passed"], 2
+        )
+        evaluate(cases, str.upper, model="B", out=b, **args)
+        self.assertIn("2 losses", self.invoke("compare", a, b))
+        self.invoke("report", b, "--reference", a, "--out", self.root / "out.html")
+        self.invoke("dashboard", self.root, "--out", self.root / "history.html")
+        with self.assertRaises(ValueError):
+            evaluate(cases, str, grade=lambda a, b: True, model="C", out=self.root / "c", **args)
+        result = evaluate(cases, lambda _: 1 / 0, out=self.root / "d", model="D", **args)
+        self.assertEqual(result["coverage"]["infra_error"], 2)

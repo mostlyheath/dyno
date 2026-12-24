@@ -5,6 +5,6 @@ include examples/profiles/iq9-geniex.json examples/profiles/iq9-llama.json
 include tests/test_*.py
 include tests/verify_ifeval.py
 include scripts/prepare_ifeval.py
-include examples/experiment.json
+include examples/experiment.json examples/custom_eval.py
 include examples/sensor-aliases.json
 include scripts/industrial_cases.py

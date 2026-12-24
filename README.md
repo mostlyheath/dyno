@@ -134,6 +134,7 @@ The bundled tasks are small, public, synthetic examples. They are useful for fin
 
 ## Explore further
 
+- [Python SDK](docs/creating-evals.md#evaluate-a-python-function) records a custom predictor and grader in the same report format.
 - [Portable experiments](docs/portable.md) take the runner and cases to a disconnected device and import the results.
 
 - [Getting started](docs/getting-started.md) covers endpoints, CLI commands, reports and comparisons.

@@ -1,4 +1,4 @@
-# Add a board task
+# Create custom evaluations
 
 Start with a request whose outcome you can check without another model. Put custom cases in a local JSON array. Keep sensitive datasets under `private/`.
 
@@ -50,3 +50,20 @@ The technician suite supports one sensor per read, board IDs like `D-217`, bay s
 ## Build an informative suite
 
 Include paraphrases, corrections, unavailable operations, missing targets and observations that contradict cached claims. Test both sides of each threshold. Add negative tests that guess an answer, use the wrong board or attempt an unauthorized write. Keep exploratory examples separate from fresh evaluation tasks. Document which cases were used for tuning.
+
+## Evaluate a Python function
+
+Use the [dispatch example](../examples/custom_eval.py) from the source root to record a local prediction function with a custom grader.
+
+```sh
+python3 -m examples.custom_eval
+python3 -m dyno report runs/dispatch --out runs/dispatch.html
+```
+
+Call `dyno.sdk.evaluate(cases, predict, out=..., suite=..., model=...)`. Each case has a unique string `id`, a `prompt`, an `expected` string and an optional `group`. Use simple identifiers for labels. Set `repeats`, `split` and `order_seed` to describe a batch. Split labels apply to the entire supplied collection. Keep held-out data separate.
+
+Only the prompt goes to `predict`. Return a string. The default grader checks exact equality. A custom `grade(answer, expected)` must return a boolean. Supply a distinct `grader_id` and change it whenever scoring behavior changes. Dyno trusts that version declaration. Use a new model label for each predictor revision. Reset application state inside the callable if trials need isolation.
+
+Dyno times prediction, excludes grading and records predictor exceptions as unscored errors without their messages. Grader exceptions leave an incomplete run. The function returns the summary. Inspect coverage and keep the full output private, including prompts, answers and expected values. Use trusted Python only. Imported evidence never loads your code.
+
+SDK runs support reports, CSV export, the dashboard and strict comparisons between matched SDK runs. They carry no verified deployment information and cannot qualify for edge rankings.

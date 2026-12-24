@@ -241,7 +241,7 @@ def deployment_note(m):
 def indexed(path, m, rows):
     if (
         m["schema_version"] != 1
-        or m["workload"] not in ("agent", "classify", "extract", "industrial", "ifeval")
+        or m["workload"] not in ("agent", "classify", "extract", "industrial", "ifeval", "custom")
         or not m["complete"]
     ):
         raise ValueError("requires complete v1 task runs")

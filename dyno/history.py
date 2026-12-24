@@ -194,11 +194,13 @@ def history_row(path, m, summary, trials):
     require(type(m["schema_version"]) is int and m["schema_version"] == 1, "unsupported run schema")
     require(summary["complete"] is True, "incomplete run")
     require(m["run_id"] == summary["run_id"], "manifest and summary run IDs differ")
-    require(m["kind"] in ("synthetic", "rules", "live"), "unknown run kind")
+    require(m["kind"] in ("synthetic", "rules", "live", "sdk"), "unknown run kind")
     require(
-        m["workload"] in ("agent", "classify", "extract", "industrial", "bench", "ifeval"),
+        m["workload"]
+        in ("agent", "classify", "extract", "industrial", "bench", "ifeval", "custom"),
         "unknown workload",
     )
+    require((m["kind"] == "sdk") == (m["workload"] == "custom"), "invalid SDK run")
     for key in ("kind", "workload", "experiment_id", "profile_id"):
         if key in summary:
             require(m.get(key) == summary[key], f"manifest and summary disagree ({key})")
